@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+.cache/
+.aws-sam/
+.ddg-artifacts/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.local
+runtime-config.json
+test-results/
+playwright-report/

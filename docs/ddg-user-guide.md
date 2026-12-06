@@ -1,0 +1,15 @@
+# Resume workspace
+
+Create a blank resume or import a text PDF, DOCX, or pasted text. Review extracted fields and edit or reassign them before adding them to a resume. A scanned PDF requires text from another source. Use the library search, sort, and grid/list controls as your collection grows. Archiving moves a resume to the Archived tab.
+
+Use **Content** to enter contact information, experience, skills, education, and other sections. Each eye button changes the PDF visibility of its field. Drag handles and up/down buttons reorder sections, entries, and paragraphs or bullets. A formatted segment can include bold, italic, underlining, and an HTTP or HTTPS link. Uploaded photos appear after you choose a photo position in **Design**.
+
+Use **Design** for templates, paper size, margins, typography, colors, spacing, and section overrides. Classic ATS and Minimalist use one column. Modern Professional, Software Engineer, and Two-Column Professional support one or two columns. A two-column layout puts each section in its assigned column. Manual breaks start a section on a new page. Resume colors stay independent of the application appearance.
+
+Open **Checks** for contact, date, contrast, typography, pagination, and ATS layout notes. Review extracted text when submitting to a system with strict reading-order requirements. Open **Preview** on a narrow screen and use page navigation, fit controls, zoom, or full screen as needed.
+
+Use **Create variant** under **Variant and filing details** to make an independent copy. Target role, company, job description, and internal notes help organize a variant. You can review and copy selected sections from another resume. Save a named revision before significant changes. History lets you compare, preview, restore, or branch from that revision.
+
+**Download** creates a local PDF. Choose whether to save those exact bytes to PDF history. A successful local download may precede completion of the history upload. If an upload fails, retry it in the same dialog. A previously saved PDF retains its original content after you change the draft.
+
+Use **Backup and restore** from the library to download a private ZIP of drafts, revisions, presets, settings, PDFs, and photos. Review a backup's contents and collision behavior before restoring. Keep the ZIP somewhere you control because it contains personal data.

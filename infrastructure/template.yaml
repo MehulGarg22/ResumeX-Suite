@@ -1,0 +1,339 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Dynamic Document Generation (DDG) private resume builder
+
+Parameters:
+  DDGSuffix:
+    Type: String
+    MinLength: 3
+    MaxLength: 10
+    AllowedPattern: '[a-z0-9]+'
+    Default: resume
+  DDGOwnerSub:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[0-9a-f-]{36})'
+
+Resources:
+  DDGFrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'ddg-frontend-${AWS::AccountId}-${AWS::Region}-${DDGSuffix}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'ddg-oac-${AWS::Region}-${DDGSuffix}'
+        Description: Dynamic Document Generation (DDG) frontend origin
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  DDGResponseHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub 'ddg-headers-${AWS::Region}-${DDGSuffix}'
+        Comment: Dynamic Document Generation (DDG) browser security headers
+        SecurityHeadersConfig:
+          ContentTypeOptions: {Override: true}
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ReferrerPolicy: {ReferrerPolicy: no-referrer, Override: true}
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true}
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: >-
+              default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+              font-src 'self' data: blob:; img-src 'self' data: blob:; worker-src 'self' blob:;
+              connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
+
+  DDGDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Dynamic Document Generation (DDG)
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_200
+        HttpVersion: http2and3
+        Origins:
+          - Id: ddg-frontend
+            DomainName: !GetAtt DDGFrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt DDGOriginAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+        DefaultCacheBehavior:
+          TargetOriginId: ddg-frontend
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          ResponseHeadersPolicyId: !Ref DDGResponseHeaders
+        CacheBehaviors:
+          - PathPattern: /assets/*
+            TargetOriginId: ddg-frontend
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref DDGResponseHeaders
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGFrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DDGFrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DDGCloudFrontRead
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${DDGFrontendBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DDGDistribution}'
+          - Sid: DDGRequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt DDGFrontendBucket.Arn, !Sub '${DDGFrontendBucket.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+
+  DDGDataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'ddg-data-${AWS::AccountId}-${AWS::Region}-${DDGSuffix}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub 'https://${DDGDistribution.DomainName}']
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedHeaders: [Content-Type, Content-Length, If-None-Match, x-amz-checksum-sha256]
+            ExposedHeaders: [ETag, x-amz-checksum-sha256]
+            MaxAge: 600
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGDataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DDGDataBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DDGRequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt DDGDataBucket.Arn, !Sub '${DDGDataBucket.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+          - Sid: DDGRequireConditionalWrites
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${DDGDataBucket.Arn}/users/*'
+            Condition: {'Null': {'s3:if-none-match': 'true'}}
+
+  DDGTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'ddg-resumes-${DDGSuffix}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: PK, AttributeType: S}
+        - {AttributeName: SK, AttributeType: S}
+      KeySchema:
+        - {AttributeName: PK, KeyType: HASH}
+        - {AttributeName: SK, KeyType: RANGE}
+      DeletionProtectionEnabled: true
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGUserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub 'ddg-owner-${DDGSuffix}'
+      UserPoolTier: LITE
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          RequireUppercase: true
+      UsernameConfiguration: {CaseSensitive: false}
+      AutoVerifiedAttributes: [email]
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{Name: verified_email, Priority: 1}]
+      UserPoolTags: {Project: 'Dynamic Document Generation (DDG)'}
+
+  DDGResourceServer:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      Identifier: ddg-api
+      Name: DDG resume data
+      UserPoolId: !Ref DDGUserPool
+      Scopes: [{ScopeName: resumes, ScopeDescription: Manage the owner resume data}]
+
+  DDGUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'ddg-${AWS::AccountId}-${AWS::Region}-${DDGSuffix}'
+      UserPoolId: !Ref DDGUserPool
+      ManagedLoginVersion: 1
+
+  DDGUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: DDGResourceServer
+    Properties:
+      ClientName: !Sub 'ddg-browser-${DDGSuffix}'
+      UserPoolId: !Ref DDGUserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, ddg-api/resumes]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub 'https://${DDGDistribution.DomainName}/']
+      LogoutURLs: [!Sub 'https://${DDGDistribution.DomainName}/']
+      AccessTokenValidity: 30
+      IdTokenValidity: 30
+      RefreshTokenValidity: 1
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes, RefreshToken: days}
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+
+  DDGApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/ddg-api-${DDGSuffix}'
+      RetentionInDays: 7
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Description: Dynamic Document Generation (DDG) private API
+      StageName: '$default'
+      DefaultRouteSettings: {ThrottlingBurstLimit: 12, ThrottlingRateLimit: 6}
+      AccessLogSettings:
+        DestinationArn: !GetAtt DDGApiLogs.Arn
+        Format: '{"id":"$context.requestId","status":"$context.status","elapsed":"$context.responseLatency"}'
+      CorsConfiguration:
+        AllowOrigins: [!Sub 'https://${DDGDistribution.DomainName}']
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type]
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: DDGJwt
+        Authorizers:
+          DDGJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${DDGUserPool}'
+              audience: [!Ref DDGUserPoolClient]
+            AuthorizationScopes: [ddg-api/resumes]
+      Tags: {Project: 'Dynamic Document Generation DDG'}
+
+  DDGFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/ddg-api-${DDGSuffix}'
+      RetentionInDays: 7
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+
+  DDGFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Dynamic Document Generation runtime permissions
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt DDGFunctionLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:Query]
+                Resource: !GetAtt DDGTable.Arn
+                Condition:
+                  'ForAllValues:StringEquals':
+                    dynamodb:LeadingKeys: [!Sub 'USER#${DDGOwnerSub}']
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/*'
+      Tags: [{Key: Project, Value: Dynamic Document Generation DDG}]
+
+  DDGFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'ddg-api-${DDGSuffix}'
+      Description: Dynamic Document Generation (DDG) API
+      CodeUri: ../.ddg-artifacts/lambda/
+      Handler: ddg.main.handler
+      Runtime: python3.13
+      Architectures: [x86_64]
+      Timeout: 24
+      MemorySize: 512
+      Role: !GetAtt DDGFunctionRole.Arn
+      Environment:
+        Variables:
+          DDG_TABLE: !Ref DDGTable
+          DDG_BUCKET: !Ref DDGDataBucket
+          DDG_OWNER_SUB: !Ref DDGOwnerSub
+          DDG_ORIGIN: !Sub 'https://${DDGDistribution.DomainName}'
+      Events:
+        DDGProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DDGApi
+            Path: '/api/{proxy+}'
+            Method: ANY
+        DDGPreflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DDGApi
+            Path: '/api/{proxy+}'
+            Method: OPTIONS
+            Auth: {Authorizer: NONE}
+      Tags: {Project: 'Dynamic Document Generation DDG'}
+
+Outputs:
+  DDGFrontendUrl: {Value: !Sub 'https://${DDGDistribution.DomainName}'}
+  DDGFrontendBucket: {Value: !Ref DDGFrontendBucket}
+  DDGDistributionId: {Value: !Ref DDGDistribution}
+  DDGApiUrl: {Value: !Sub 'https://${DDGApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'}
+  DDGCognitoDomain: {Value: !Sub 'https://${DDGUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'}
+  DDGUserPoolId: {Value: !Ref DDGUserPool}
+  DDGClientId: {Value: !Ref DDGUserPoolClient}
