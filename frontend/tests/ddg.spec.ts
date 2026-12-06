@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createHash } from 'node:crypto';
+import { createSnapshot, newDraft, templates } from '../src/components/resumes/templates';
+import { id, newEntry, newParagraph, newSpan } from '../src/models/resume';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('creates and reopens a resume, previews and saves its exact downloaded PDF', async ({ page }) => {
@@ -57,62 +60,62 @@ test('creates and reopens a resume, previews and saves its exact downloaded PDF'
 
 test('all templates render searchable fonts and links including multipage columns', async ({ page }) => {
   await page.goto('/');
-  const result = await page.evaluate(async () => {
-    const previewPath = '/src/preview.tsx';
-    const templatePath = '/src/templates.ts';
-    const schemaPath = '/src/model.ts';
-    const { capturePdf, parsePdf } = await import(/* @vite-ignore */ previewPath) as typeof import('../src/preview');
-    const { createSnapshot, templates } = await import(/* @vite-ignore */ templatePath) as typeof import('../src/templates');
-    const { newEntry, newParagraph, newSpan } = await import(/* @vite-ignore */ schemaPath) as typeof import('../src/model');
-    const results = [];
-    for (const template of templates) {
-      const snapshot = createSnapshot(template.id);
-      if (template.id === 'minimalist') snapshot.design.size = 'LETTER';
-      snapshot.content.personal = { name: 'Élodie Pérez', headline: 'Résumé', email: 'test@example.com', portfolio: 'https://example.com/' };
-      const exp = snapshot.content.sections.find(section => section.kind === 'experience')!;
-      const skills = snapshot.content.sections.find(section => section.kind === 'skills')!;
-      if (template.id === 'software') exp.breakBefore = true;
-      exp.entries = Array.from({ length: template.id === 'two-column' ? 30 : 2 }, (_, index) => {
+  const result = [];
+  for (const template of templates) {
+    const snapshot = createSnapshot(template.id);
+    if (template.id === 'minimalist') snapshot.design.size = 'LETTER';
+    snapshot.content.personal = { name: 'Élodie Pérez', headline: 'Résumé', email: 'test@example.com', portfolio: 'https://example.com/' };
+    const exp = snapshot.content.sections.find(section => section.kind === 'experience')!;
+    const skills = snapshot.content.sections.find(section => section.kind === 'skills')!;
+    if (template.id === 'software') exp.breakBefore = true;
+    exp.entries = Array.from({ length: template.id === 'two-column' ? 30 : 2 }, (_, index) => {
+      const entry = newEntry();
+      entry.fields = { title: 'Experience marker ' + index, organization: 'Example Org', start: '2020-01', end: '2023-05' };
+      entry.paragraphs = [newParagraph('bullet', 'Verified text café naïve résumé ' + 'longword'.repeat(20))];
+      return entry;
+    });
+    skills.entries[0].fields = { title: 'Languages', items: 'SQL\nScala\nSidebar marker' };
+    if (template.id === 'two-column') {
+      for (let index = 1; index <= 32; index++) {
         const entry = newEntry();
-        entry.fields = { title: 'Experience marker ' + index, organization: 'Example Org', start: '2020-01', end: '2023-05' };
-        entry.paragraphs = [newParagraph('bullet', 'Verified text café naïve résumé ' + 'longword'.repeat(20))];
-        return entry;
-      });
-      skills.entries[0].fields = { title: 'Languages', items: 'SQL\nScala\nSidebar marker' };
-      if (template.id === 'two-column') {
-        for (let index = 1; index <= 32; index++) {
-          const entry = newEntry();
-          entry.fields = { title: 'Skill group ' + index, items: 'Sidebar line ' + index + '\nData analysis\nTarget marker ' + index };
-          skills.entries.push(entry);
-        }
-        skills.mode = 'list';
+        entry.fields = { title: 'Skill group ' + index, items: 'Sidebar line ' + index + '\nData analysis\nTarget marker ' + index };
+        skills.entries.push(entry);
       }
-      snapshot.content.sections[0].entries[0].paragraphs = [
-        { ...newParagraph(), spans: [{ ...newSpan('Portfolio link'), href: 'https://example.com/path', bold: true, italic: true }] },
-      ];
-      const capture = await capturePdf(snapshot);
-      const pdf = await parsePdf(capture.blob);
-      const pages = [];
-      const urls: string[] = [];
-      const sizes: [number, number][] = [];
-      const clippedText: string[] = [];
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-        const pdfPage = await pdf.getPage(pageNumber);
-        const viewport = pdfPage.getViewport({ scale: 1 });
-        sizes.push([viewport.width, viewport.height]);
-        const data = await pdfPage.getTextContent();
-        for (const item of data.items) {
-          if ('str' in item && item.str.trim() && (item.transform[4] < -1 || item.transform[4] + item.width > viewport.width + 1 ||
-            item.transform[5] < 0 || item.transform[5] > viewport.height + 1)) clippedText.push(item.str);
-        }
-        pages.push(data.items.flatMap(item => 'str' in item ? [item.str] : []).join(' '));
-        urls.push(...(await pdfPage.getAnnotations()).flatMap(item => item.url ? [item.url] : []));
-      }
-      results.push({ id: template.id, pages, urls, sizes, clippedText, blanks: capture.blankPages });
-      await pdf.destroy();
+      skills.mode = 'list';
     }
-    return results;
-  });
+    snapshot.content.sections[0].entries[0].paragraphs = [
+      { ...newParagraph(), spans: [{ ...newSpan('Portfolio link'), href: 'https://example.com/path', bold: true, italic: true }] },
+    ];
+    const resumeId = id();
+    const created = await page.request.post('/api/resumes', { data: { ...newDraft(template.id), id: resumeId, snapshot } });
+    expect(created.ok(), await created.text()).toBe(true);
+    await page.goto('/#/resume/' + resumeId);
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    await page.getByLabel('Save exact PDF to history').uncheck();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
+    const data = await readFile((await (await download).path())!);
+    const pdf = await getDocument({ data: Uint8Array.from(data), isEvalSupported: false }).promise;
+    const pages = [];
+    const urls: string[] = [];
+    const sizes: [number, number][] = [];
+    const clippedText: string[] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const pdfPage = await pdf.getPage(pageNumber);
+      const viewport = pdfPage.getViewport({ scale: 1 });
+      sizes.push([viewport.width, viewport.height]);
+      const data = await pdfPage.getTextContent();
+      for (const item of data.items) {
+        if ('str' in item && item.str.trim() && (item.transform[4] < -1 || item.transform[4] + item.width > viewport.width + 1 ||
+          item.transform[5] < 0 || item.transform[5] > viewport.height + 1)) clippedText.push(item.str);
+      }
+      pages.push(data.items.flatMap(item => 'str' in item ? [item.str] : []).join(' '));
+      urls.push(...(await pdfPage.getAnnotations()).flatMap(item => item.url ? [item.url] : []));
+    }
+    const blanks = pages.flatMap((text, i) => !text.replace(/\b\d+\s*\/\s*\d+\b/g, '').trim() ? [i + 1] : []);
+    result.push({ id: template.id, pages, urls, sizes, clippedText, blanks });
+    await pdf.destroy();
+  }
   for (const one of result) {
     const text = one.pages.join(' ');
     expect(one.blanks).toEqual([]);
@@ -233,4 +236,44 @@ test('checks dashboard and editor accessibility and keyboard dialog navigation',
   await modal.getByRole('button', { name: 'Create resume', exact: true }).click();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   await scan();
+});
+
+test('retains a photo and named revision across ZIP merge and replace', async ({ page }) => {
+  const resumeId = id();
+  const path = '/api/resumes/' + resumeId;
+  const created = await page.request.post('/api/resumes', { data: { ...newDraft(), id: resumeId, name: 'Backup test' } });
+  expect(created.ok()).toBe(true);
+  await page.goto('/#/resume/' + resumeId);
+  const photo = await page.screenshot({ clip: { x: 0, y: 0, width: 2, height: 2 } });
+  await page.getByLabel('Upload resume photo').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: photo });
+  await expect(page.getByText('Photo saved. Choose its position under Design.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Save named revision' }).click();
+  await page.getByLabel('Revision name').fill('Photo revision');
+  await page.getByRole('button', { name: 'Save revision', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const revisions = () => page.request.get(path + '/revisions').then(response => response.json());
+  const saved = (await revisions()).items;
+  expect(saved).toHaveLength(1);
+  const asset = '/api/assets/' + saved[0].snapshot.content.photoId + '/download';
+  await page.goto('/#/dashboard');
+  await page.getByRole('button', { name: 'Backup and restore' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download data backup' }).click();
+  const backup = await readFile((await (await download).path())!);
+  const current = await page.request.get(path).then(response => response.json());
+  const { id: _id, version, createdAt: _created, updatedAt: _updated, ...draft } = current;
+  expect((await page.request.put(path, { data: { version, draft: { ...draft, name: 'After backup' } } })).ok()).toBe(true);
+  for (const mode of ['merge', 'replace']) {
+    await page.getByLabel('Choose a DDG backup ZIP').setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: backup });
+    await page.getByLabel('When a record already exists').selectOption(mode);
+    page.once('dialog', confirmation => confirmation.accept());
+    await page.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(page.getByText(/records restored\./)).toBeVisible();
+    expect((await page.request.get(path).then(response => response.json())).name).toBe(mode === 'merge' ? 'After backup' : 'Backup test');
+  }
+  expect((await revisions()).items).toEqual(saved);
+  const { url } = await page.request.get(asset).then(response => response.json());
+  expect(await page.request.get(url).then(response => response.body())).toEqual(photo);
 });

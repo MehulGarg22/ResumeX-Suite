@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Plus, Trash2, Upload } from 'lucide-react';
-import { createPhoto, errorText } from './api';
-import { type Content, type Entry, type Section, type SectionKind, type Span, id, kinds, newEntry, newParagraph, newSection, newSpan, safeUrl, sectionTitle } from './model';
+import { createPhoto, errorText } from '../../services/api';
+import { type Content, type Entry, type Section, type SectionKind, type Span, id, kinds, newEntry, newParagraph, newSection, newSpan, safeUrl, sectionTitle } from '../../models/resume';
 import { entryFields, type Field, personalFields } from './fields';
 import { Reorder, SelectField, TextField, Toggle } from './ui';
 

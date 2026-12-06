@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { useState } from 'react';
-import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from './api';
-import { type Asset, type Backup, type Content, type Export, type Original, type SectionKind, type Settings, backupSchema, id, kinds, newEntry, newParagraph, newSection } from './model';
+import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from '../../services/api';
+import { type Asset, type Backup, type Content, type Export, type Original, type SectionKind, type Settings, backupSchema, id, kinds, newEntry, newParagraph, newSection } from '../../models/resume';
 import { Dialog, SelectField, TextField, Toggle } from './ui';
 
 type Imported = { kind: SectionKind; title: string; lines: string[]; dates: string[] };

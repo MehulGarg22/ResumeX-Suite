@@ -1,4 +1,4 @@
-import type { Design, Entry, Section, SectionKind, TemplateId } from './model';
+import type { Design, Entry, Section, SectionKind, TemplateId } from '../../models/resume';
 
 export type Field = [key: string, label: string, type?: 'url' | 'email' | 'tel' | 'month' | 'textarea' | 'flag'];
 export const personalFields: Field[] = [

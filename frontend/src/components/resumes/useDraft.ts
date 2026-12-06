@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, errorText } from './api';
-import { draftOf, draftSchema, type Draft, type Resume } from './model';
+import { api, ApiError, errorText } from '../../services/api';
+import { draftOf, draftSchema, type Draft, type Resume } from '../../models/resume';
 
 type SaveStatus = 'Saved' | 'Unsaved' | 'Saving' | 'Offline' | 'Failed' | 'Conflict';
 type Recovery = { version: number; draft: Draft };

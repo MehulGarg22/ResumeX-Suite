@@ -1,13 +1,12 @@
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
-import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Expand, Minus, Plus } from 'lucide-react';
-import { errorText } from './api';
-import { safeUrl, type Snapshot } from './model';
+import { errorText } from '../../services/api';
+import { safeUrl, type Snapshot } from '../../models/resume';
 import { renderResume } from './pdf';
 
-GlobalWorkerOptions.workerSrc = worker;
+GlobalWorkerOptions.workerSrc = process.env.PUBLIC_URL + '/pdf.worker.min.mjs';
 export type Capture = { snapshot: Snapshot; blob: Blob; pageCount: number; blankPages: number[] };
 export async function parsePdf(blob: Blob) {
   return getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, useSystemFonts: true }).promise;

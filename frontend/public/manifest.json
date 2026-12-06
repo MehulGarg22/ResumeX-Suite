@@ -1,0 +1,8 @@
+{
+  "short_name": "DDG",
+  "name": "Dynamic Document Generation",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f9f8",
+  "theme_color": "#f8faf9"
+}

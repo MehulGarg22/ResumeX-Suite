@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Download, FileClock } from 'lucide-react';
-import { all, api, downloadBlob, errorText, fileDownload, pdfName, sha256, uploadExport, uploadOriginal } from './api';
-import { id, type Export, type Original, type Resume, type Revision, type Snapshot } from './model';
+import { all, api, downloadBlob, errorText, fileDownload, pdfName, sha256, uploadExport, uploadOriginal } from '../../services/api';
+import { id, type Export, type Original, type Resume, type Revision, type Snapshot } from '../../models/resume';
 import { PdfViewer, type Capture } from './preview';
 import { Dialog, TextField, Toggle } from './ui';
 

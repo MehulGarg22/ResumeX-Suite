@@ -1,18 +1,69 @@
 import { Document, Font, Image, Link, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer';
 import { Children, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
-import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, type TemplateId, safeUrl } from './model';
+import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, type TemplateId, safeUrl } from '../../models/resume';
 import { dateLabel, defaultDateFormat, displayField, entryFields, hasEntry, hasSection, personalFields } from './fields';
 
-const fontFiles = import.meta.glob<string>(
-  './fonts/{inter,lato,source-sans-3,noto-sans,noto-serif,roboto}/*-latin-{400,700}-{normal,italic}.woff',
-  { eager: true, query: '?url', import: 'default' },
-);
-for (const [family, slug] of Object.entries({ Inter: 'inter', Lato: 'lato', 'Source Sans 3': 'source-sans-3', 'Noto Sans': 'noto-sans', 'Noto Serif': 'noto-serif', Roboto: 'roboto' })) {
-  Font.register({ family, fonts: [400, 700].flatMap(fontWeight => (['normal', 'italic'] as const).map(fontStyle => ({
-    src: fontFiles['./fonts/' + slug + '/' + slug + '-latin-' + fontWeight + '-' + fontStyle + '.woff'],
-    fontWeight, fontStyle,
-  }))) });
-}
+import inter400Normal from '../../fonts/inter/inter-latin-400-normal.woff';
+import inter400Italic from '../../fonts/inter/inter-latin-400-italic.woff';
+import inter700Normal from '../../fonts/inter/inter-latin-700-normal.woff';
+import inter700Italic from '../../fonts/inter/inter-latin-700-italic.woff';
+import lato400Normal from '../../fonts/lato/lato-latin-400-normal.woff';
+import lato400Italic from '../../fonts/lato/lato-latin-400-italic.woff';
+import lato700Normal from '../../fonts/lato/lato-latin-700-normal.woff';
+import lato700Italic from '../../fonts/lato/lato-latin-700-italic.woff';
+import sourceSans3400Normal from '../../fonts/source-sans-3/source-sans-3-latin-400-normal.woff';
+import sourceSans3400Italic from '../../fonts/source-sans-3/source-sans-3-latin-400-italic.woff';
+import sourceSans3700Normal from '../../fonts/source-sans-3/source-sans-3-latin-700-normal.woff';
+import sourceSans3700Italic from '../../fonts/source-sans-3/source-sans-3-latin-700-italic.woff';
+import notoSans400Normal from '../../fonts/noto-sans/noto-sans-latin-400-normal.woff';
+import notoSans400Italic from '../../fonts/noto-sans/noto-sans-latin-400-italic.woff';
+import notoSans700Normal from '../../fonts/noto-sans/noto-sans-latin-700-normal.woff';
+import notoSans700Italic from '../../fonts/noto-sans/noto-sans-latin-700-italic.woff';
+import notoSerif400Normal from '../../fonts/noto-serif/noto-serif-latin-400-normal.woff';
+import notoSerif400Italic from '../../fonts/noto-serif/noto-serif-latin-400-italic.woff';
+import notoSerif700Normal from '../../fonts/noto-serif/noto-serif-latin-700-normal.woff';
+import notoSerif700Italic from '../../fonts/noto-serif/noto-serif-latin-700-italic.woff';
+import roboto400Normal from '../../fonts/roboto/roboto-latin-400-normal.woff';
+import roboto400Italic from '../../fonts/roboto/roboto-latin-400-italic.woff';
+import roboto700Normal from '../../fonts/roboto/roboto-latin-700-normal.woff';
+import roboto700Italic from '../../fonts/roboto/roboto-latin-700-italic.woff';
+
+Font.register({ family: 'Inter', fonts: [
+  { src: inter400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: inter400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: inter700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: inter700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
+Font.register({ family: 'Lato', fonts: [
+  { src: lato400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: lato400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: lato700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: lato700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
+Font.register({ family: 'Source Sans 3', fonts: [
+  { src: sourceSans3400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: sourceSans3400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: sourceSans3700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: sourceSans3700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
+Font.register({ family: 'Noto Sans', fonts: [
+  { src: notoSans400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: notoSans400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: notoSans700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: notoSans700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
+Font.register({ family: 'Noto Serif', fonts: [
+  { src: notoSerif400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: notoSerif400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: notoSerif700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: notoSerif700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
+Font.register({ family: 'Roboto', fonts: [
+  { src: roboto400Normal, fontWeight: 400, fontStyle: 'normal' },
+  { src: roboto400Italic, fontWeight: 400, fontStyle: 'italic' },
+  { src: roboto700Normal, fontWeight: 700, fontStyle: 'normal' },
+  { src: roboto700Italic, fontWeight: 700, fontStyle: 'italic' },
+] });
 Font.registerHyphenationCallback(word => word.length > 22 ? (word.match(/.{1,8}/gu) ?? [word]) : [word]);
 type BoxStyle = ComponentProps<typeof View>['style'];
 const bullet = { dot: '•', dash: '–', square: '▪', none: '' };

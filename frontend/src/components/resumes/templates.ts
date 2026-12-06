@@ -1,4 +1,4 @@
-import { type Design, type Draft, type SectionKind, type Snapshot, type TemplateId, newSection } from './model';
+import { type Design, type Draft, type SectionKind, type Snapshot, type TemplateId, newSection } from '../../models/resume';
 
 const type = (size: number, weight: 400 | 700 = 400): Design['type']['body'] => ({
   family: 'Inter', size, weight, italic: false, line: 1.3, tracking: 0, align: 'left', caps: false,

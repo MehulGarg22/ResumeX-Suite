@@ -1,11 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { pdfName } from './api';
-import { dateLabel } from './fields';
-import { draftSchema, order, safeUrl } from './model';
-import { newDraft, templates } from './templates';
-import { TextField } from './ui';
+import { pdfName } from '../services/api';
+import { dateLabel } from '../components/resumes/fields';
+import { draftSchema, order, safeUrl } from './resume';
+import { newDraft, templates } from '../components/resumes/templates';
+import { TextField } from '../components/resumes/ui';
 
 afterEach(cleanup);
 describe('resume data', () => {
@@ -30,7 +29,7 @@ describe('resume data', () => {
   });
 });
 it('labels input and exposes its validation message', () => {
-  const update = vi.fn();
+  const update = jest.fn();
   render(<TextField label="Resume name" value="" change={update} problem="Enter a name." />);
   const input = screen.getByLabelText('Resume name');
   expect(input.getAttribute('aria-invalid')).toBe('true');

@@ -1,6 +1,6 @@
 import { fieldProblem } from './content';
 import { entryFields, hasSection, personalFields } from './fields';
-import { type Snapshot } from './model';
+import { type Snapshot } from '../../models/resume';
 import { type Capture } from './preview';
 
 function luminance(hex: string) {

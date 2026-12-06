@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { all, api, errorText } from './api';
-import { alignments, bulletStyles, dateFormats, datePositions, entryLayouts, fonts, roles, sectionTitle, type Design, type Preset, type Resume, type Section, type SectionRule, type Snapshot, type TemplateId } from './model';
+import { all, api, errorText } from '../../services/api';
+import { alignments, bulletStyles, dateFormats, datePositions, entryLayouts, fonts, roles, sectionTitle, type Design, type Preset, type Resume, type Section, type SectionRule, type Snapshot, type TemplateId } from '../../models/resume';
 import { palettes, spacingPresets, templateFor, templates } from './templates';
 import { SelectField, TextField, Toggle } from './ui';
 import { defaultDateFormat } from './fields';
