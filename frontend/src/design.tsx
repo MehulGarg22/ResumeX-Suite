@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { all, api, errorText } from './api';
-import { alignments, bulletStyles, datePositions, entryLayouts, fonts, roles, sectionTitle, type Design, type Preset, type Resume, type Section, type SectionRule, type Snapshot, type TemplateId } from './model';
+import { alignments, bulletStyles, dateFormats, datePositions, entryLayouts, fonts, roles, sectionTitle, type Design, type Preset, type Resume, type Section, type SectionRule, type Snapshot, type TemplateId } from './model';
 import { palettes, spacingPresets, templateFor, templates } from './templates';
 import { SelectField, TextField, Toggle } from './ui';
+import { defaultDateFormat } from './fields';
 
 function Reset({ children, perform }: { children: ReactNode; perform: () => void }) {
   return <div className="reset-row">{children}<button className="icon" title="Reset to template default" aria-label="Reset preceding control to template default" onClick={perform}><RotateCcw /></button></div>;
@@ -56,7 +57,7 @@ function applyRules(sections: Section[], rules: SectionRule[]) {
     return { ...section, design: structuredClone(rule.design), column: rule.column, breakBefore: rule.breakBefore };
   });
 }
-function SectionDesign({ section, two, design, change }: { section: Section; two: boolean; design: Design; change: (section: Section) => void }) {
+function SectionDesign({ section, template, two, design, change }: { section: Section; template: TemplateId; two: boolean; design: Design; change: (section: Section) => void }) {
   const style = section.design;
   const set = (patch: Section['design']) => change({ ...section, design: { ...style, ...patch } });
   const heading = design.type.heading;
@@ -68,6 +69,7 @@ function SectionDesign({ section, two, design, change }: { section: Section; two
       <Numeric label="Section spacing (pt)" value={style.spacing ?? design.spacing.section} bounds={[0, 36]} change={spacing => set({ spacing })} />
       <SelectField label="Bullet style" value={style.bullets ?? design.bullets} options={bulletStyles} change={bullets => set({ bullets })} />
       <SelectField label="Date and location position" value={style.datePosition ?? design.datePosition} options={datePositions} change={datePosition => set({ datePosition })} />
+      <SelectField label="Section date format" value={style.dateFormat ?? ''} options={[{ value: '', label: 'Default (' + defaultDateFormat(section, design, template) + ')' }, ...dateFormats]} change={dateFormat => set({ dateFormat: dateFormat || undefined })} />
       <SelectField label="Entry layout" value={style.entryLayout ?? design.entryLayout} options={entryLayouts} change={entryLayout => set({ entryLayout })} />
     </div>
     <div className="flex wrap gap">
@@ -165,9 +167,9 @@ export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot
     <details className="disclosure"><summary>Header and entries</summary><div className="detail-body">
       <div className="field-grid">
         <SelectField label="Header alignment" value={design.header.align} options={['left', 'center']} change={align => set({ header: { ...design.header, align } })} />
-        <SelectField label="Contact layout" value={design.header.contact} options={[{ value: 'single', label: 'Single line' }, { value: 'multiple', label: 'Multiple lines' }]} change={contact => set({ header: { ...design.header, contact } })} />
+        <SelectField label="Contact layout" value={design.header.contact} options={[{ value: 'single', label: 'Single line' }, { value: 'multiple', label: 'Multiple lines' }, { value: 'grouped', label: 'Separate contact details and links' }]} change={contact => set({ header: { ...design.header, contact } })} />
         <SelectField label="Photo position" value={design.header.photo} options={['left', 'right', 'none']} change={photo => set({ header: { ...design.header, photo } })} />
-        <SelectField label="Date format" value={design.dateFormat} options={['short', 'long', 'numeric', 'year']} change={dateFormat => set({ dateFormat })} />
+        <SelectField label="Date format" value={design.dateFormat} options={dateFormats} change={dateFormat => set({ dateFormat })} />
         <SelectField label="Bullet style" value={design.bullets} options={bulletStyles} change={bullets => set({ bullets })} />
         <SelectField label="Date and location position" value={design.datePosition} options={datePositions} change={datePosition => set({ datePosition })} />
         <SelectField label="Entry layout" value={design.entryLayout} options={entryLayouts} change={entryLayout => set({ entryLayout })} />
@@ -179,7 +181,7 @@ export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot
       </div>
     </div></details>
     <details className="disclosure"><summary>Section overrides</summary><div className="detail-body">
-      {content.sections.map(section => <SectionDesign key={section.id} section={section} two={design.columns === 2} design={design}
+      {content.sections.map(section => <SectionDesign key={section.id} section={section} template={template} two={design.columns === 2} design={design}
         change={next => change({ ...snapshot, content: { ...content, sections: content.sections.map(item => item.id === next.id ? next : item) } })} />)}
     </div></details>
     <details className="disclosure"><summary>Saved designs</summary><div className="detail-body">

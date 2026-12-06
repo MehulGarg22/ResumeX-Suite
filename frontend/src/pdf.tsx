@@ -1,7 +1,7 @@
-import { Document, Font, Image, Link, Page, Text, View, pdf } from '@react-pdf/renderer';
+import { Document, Font, Image, Link, Page, Path, Svg, Text, View, pdf } from '@react-pdf/renderer';
 import { Children, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
-import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, safeUrl } from './model';
-import { dateLabel, displayField, entryFields, hasEntry, hasSection, personalFields } from './fields';
+import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, type TemplateId, safeUrl } from './model';
+import { dateLabel, defaultDateFormat, displayField, entryFields, hasEntry, hasSection, personalFields } from './fields';
 
 const fontFiles = import.meta.glob<string>(
   './fonts/{inter,lato,source-sans-3,noto-sans,noto-serif,roboto}/*-latin-{400,700}-{normal,italic}.woff',
@@ -34,9 +34,9 @@ function Styled({ role, design, children, style, heading, follow }: {
     ? Children.map(children, child => typeof child === 'string' ? child.toUpperCase() : child) : children;
   return <Text minPresenceAhead={follow} style={[main, ...(!style ? [] : Array.isArray(style) ? style : [style])]}>{shown}</Text>;
 }
-function Rich({ spans, design, marker = '' }: { spans: Span[]; design: Design; marker?: string }) {
+function Rich({ spans, design, marker = '', style }: { spans: Span[]; design: Design; marker?: string; style?: BoxStyle }) {
   const caps = design.type.body.caps;
-  return <Styled design={design} role="body">{marker && marker + ' '}{spans.map((span, index) => {
+  return <Styled design={design} role="body" style={style}>{marker && marker + ' '}{spans.map((span, index) => {
     const style = { fontWeight: span.bold ? 700 : design.type.body.weight, fontStyle: span.italic || design.type.body.italic ? 'italic' : 'normal', textDecoration: span.underline ? 'underline' : 'none' } as const;
     const value = caps ? span.text.toUpperCase() : span.text;
     return safeUrl(span.href)
@@ -45,22 +45,50 @@ function Rich({ spans, design, marker = '' }: { spans: Span[]; design: Design; m
   })}</Styled>;
 }
 
+const contactIcon = {
+  location: 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0z',
+  relocation: 'M4 7h16v13H4z M8 7V4h8v3 M8 13l3 3 5-5',
+  phone: 'M22 17v3a2 2 0 0 1-2 2A19 19 0 0 1 2 4a2 2 0 0 1 2-2h3l2 5-3 2c1.5 4 4 6.5 8 8l2-3z',
+  email: 'M3 5h18v14H3z M3 6l9 7 9-7',
+  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2 M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+} as const;
+type Contact = { label: string; href: string; icon: keyof typeof contactIcon };
+function contactLink(item: Contact, design: Design, label: string) {
+  return safeUrl(item.href) || /^(mailto:|tel:)/.test(item.href)
+    ? <Link src={item.href} style={{ color: design.colors.link, textDecoration: 'none' }}>{label}</Link>
+    : label;
+}
+function ContactRow({ items, design }: { items: Contact[]; design: Design }) {
+  if (!items.length) return null;
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: design.header.align === 'center' ? 'center' : 'flex-start', columnGap: 10, rowGap: 3 }}>
+    {items.map((item, index) => <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+      {design.header.icons && <Svg width={9} height={9} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+        <Path d={contactIcon[item.icon]} fill="none" stroke={design.colors.secondary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>}
+      <Styled design={design} role="secondary" style={{ flexShrink: 1 }}>{contactLink(item, design, item.label)}</Styled>
+    </View>)}
+  </View>;
+}
 function Header({ snapshot, photo, repeat }: { snapshot: Snapshot; photo?: string; repeat?: boolean }) {
   const { design, content } = snapshot;
   const value = (key: string) => content.hiddenFields.includes(key) ? '' : content.personal[key]?.trim() ?? '';
-  const contact = [
-    { label: value('email'), icon: '✉', href: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value('email')) ? 'mailto:' + value('email') : '' },
-    { label: value('phone'), icon: '·', href: /^\+?[0-9() .-]+$/.test(value('phone')) ? 'tel:' + value('phone').replace(/[^+\d]/g, '') : '' },
-    { label: [value('city'), value('state'), value('country')].filter(Boolean).join(', '), icon: '·', href: '' },
-    { label: value('address'), icon: '·', href: '' },
-    ...['linkedin', 'github', 'portfolio'].filter(key => value(key)).map(key => ({ label: key === 'linkedin' ? 'LinkedIn' : key === 'github' ? 'GitHub' : 'Portfolio', href: value(key), icon: '·' })),
-    ...content.links.filter(link => !link.hidden && (link.label.trim() || link.url.trim())).map(link => ({ label: link.label || link.url, href: link.url, icon: '·' })),
-  ].filter(item => item.label);
+  const email: Contact = { label: value('email'), icon: 'email', href: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value('email')) ? 'mailto:' + value('email') : '' };
+  const phone: Contact = { label: value('phone'), icon: 'phone', href: /^\+?[0-9() .-]+$/.test(value('phone')) ? 'tel:' + value('phone').replace(/[^+\d]/g, '') : '' };
+  const location: Contact = { label: [value('city'), value('state'), value('country')].filter(Boolean).join(', '), icon: 'location', href: '' };
+  const relocation: Contact = { label: value('relocation'), icon: 'relocation', href: '' };
+  const address: Contact = { label: value('address'), icon: 'location', href: '' };
+  const link = (key: string, label: string): Contact => ({ label: value(key) ? label : '', href: value(key), icon: 'link' });
+  const linkedin = link('linkedin', 'LinkedIn');
+  const github = link('github', 'GitHub');
+  const customLinks: Contact[] = content.links.filter(link => !link.hidden && (link.label.trim() || link.url.trim()))
+    .map(link => ({ label: link.label.trim() || link.url.trim(), href: link.url.trim(), icon: 'link' }));
+  const grouped = design.header.contact === 'grouped';
+  const contact = [email, phone, location, address, relocation, linkedin, github, link('portfolio', 'Portfolio'), ...customLinks].filter(item => item.label);
   if (repeat) return <Styled design={design} role="secondary" style={{ marginBottom: design.spacing.heading }}>{value('name')}</Styled>;
   const showPhoto = photo && !content.hiddenFields.includes('photo') && design.header.photo !== 'none';
   const align = design.header.align === 'center' ? { textAlign: 'center' as const } : undefined;
   const contactText = (item: typeof contact[number]) => {
-    const label = (design.header.icons ? item.icon.replace('✉', '@') + ' ' : '') + item.label;
+    const label = (design.header.icons ? (item.icon === 'email' ? '@ ' : '· ') : '') + item.label;
     return safeUrl(item.href) || /^(mailto:|tel:)/.test(item.href)
       ? <Link src={item.href} style={{ color: design.colors.link }}>{label}</Link> : label;
   };
@@ -69,7 +97,10 @@ function Header({ snapshot, photo, repeat }: { snapshot: Snapshot; photo?: strin
     <View style={{ flex: 1 }}>
       {value('name') && <Styled design={design} role="name" style={align}>{value('name')}</Styled>}
       {value('headline') && <Styled design={design} role="headline" style={align}>{value('headline')}</Styled>}
-      {contact.length > 0 && (design.header.contact === 'multiple'
+      {contact.length > 0 && (grouped ? <View style={{ marginTop: 4, gap: 7 }}>
+        <ContactRow items={[location, relocation, phone, email, address].filter(item => item.label)} design={design} />
+        <ContactRow items={[link('portfolio', value('portfolio')), linkedin, ...customLinks, github].filter(item => item.label)} design={design} />
+      </View> : design.header.contact === 'multiple'
         ? contact.map((item, index) => <Styled key={index} design={design} role="secondary" style={align}>{contactText(item)}</Styled>)
         : <Styled design={design} role="secondary" style={align}>{contact.map((item, index) => <Text key={index}>{index > 0 && '  ·  '}{contactText(item)}</Text>)}</Styled>)}
     </View>
@@ -95,10 +126,13 @@ function textBlock(design: Design, value: string, margin: number): Block {
     } : undefined,
   };
 }
-function richBlock(design: Design, spans: Span[], marker: string, margin: number): Block {
+function richBlock(design: Design, spans: Span[], marker: string, margin: number, hanging = false): Block {
   const value = spans.map(span => span.text).join('');
   return {
-    margin, content: <Rich design={design} spans={spans} marker={marker} />,
+    margin, content: hanging && marker ? <View style={{ flexDirection: 'row' }}>
+      <Styled design={design} role="body" style={{ width: 9, flexShrink: 0 }}>{marker}</Styled>
+      <Rich design={design} spans={spans} style={{ flex: 1 }} />
+    </View> : <Rich design={design} spans={spans} marker={marker} />,
     split: value.length > 4 ? () => {
       let remaining = midpoint(value);
       const left: Span[] = [];
@@ -108,28 +142,46 @@ function richBlock(design: Design, spans: Span[], marker: string, margin: number
         if (part.text.length > remaining) right.push({ ...part, text: part.text.slice(remaining) });
         remaining = Math.max(0, remaining - part.text.length);
       }
-      return [richBlock(design, left, marker, margin), richBlock(design, right, '', 0)];
+      return [richBlock(design, left, marker, margin, hanging), richBlock(design, right, '', 0, hanging)];
     } : undefined,
   };
 }
-function entryBlocks(entry: Entry, section: Section, design: Design): Block[] {
+function entryBlocks(entry: Entry, section: Section, design: Design, template: TemplateId): Block[] {
+  const compact = template === 'compact-professional';
   const get = (key: string) => displayField(entry, key);
   const title = get('title');
   const organization = get('organization');
-  const end = get('current') === 'true' ? 'Present' : get('noExpiry') === 'true' ? 'No expiry' : dateLabel(get('end'), design.dateFormat);
-  const details = [[dateLabel(get('start'), design.dateFormat), end].filter(Boolean).join(' – '), get('location')].filter(Boolean).join(' · ');
+  const dateFormat = section.design.dateFormat ?? defaultDateFormat(section, design, template);
+  const end = get('current') === 'true' ? 'Present' : get('noExpiry') === 'true' ? 'No expiry' : dateLabel(get('end'), dateFormat);
+  const grade = compact && section.kind === 'education' ? get('grades') : '';
+  const details = [
+    [dateLabel(get('start'), dateFormat), end].filter(Boolean).join(compact ? ' - ' : ' – '),
+    get('location'), grade,
+  ].filter(Boolean).join(compact ? '  |  ' : ' · ');
   const position = section.design.datePosition ?? design.datePosition;
   const layout = section.design.entryLayout ?? design.entryLayout;
   const mark = bullet[section.design.bullets ?? design.bullets];
   const blocks: Block[] = [];
-  if (title || organization || details) {
+  const groupedSkill = compact && section.kind === 'skills' && section.mode !== 'list' && title && get('items');
+  const projectLink = compact && section.kind === 'projects' && title ? ['website', 'repository'].find(key => safeUrl(get(key))) : undefined;
+  const organizationFirst = compact && (section.kind === 'experience' || section.kind === 'education');
+  const [primary, secondary] = organizationFirst ? [organization, title] : [title, organization];
+  const entryTitle = layout === 'inline' ? [primary, secondary].filter(Boolean).join(' · ') : primary || secondary;
+  if (groupedSkill) {
+    blocks.push({ content: <Styled role="body" design={design}>
+      <Text style={{ fontWeight: 700 }}>{title}</Text>
+      {' - '}{get('items').split(/\n|,/).map(item => item.trim()).filter(Boolean).join(', ')}
+    </Styled> });
+  } else if (title || organization || details) {
     blocks.push({ keep: true, content: <View style={{ flexDirection: position === 'right' ? 'row' : 'column', gap: 3 }}>
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
         {(title || organization) && <Styled role="title" design={design}>
-          {layout === 'inline' ? [title, organization].filter(Boolean).join(' · ') : title || organization}
+          {organizationFirst && layout === 'inline' && primary && secondary
+            ? <>{primary}<Text style={{ fontWeight: design.type.body.weight }}>, {secondary}</Text></>
+            : projectLink ? <Link src={get(projectLink)} style={{ color: design.colors.link, textDecoration: 'none' }}>{entryTitle}</Link> : entryTitle}
           {position === 'inline' && details && <Text style={textStyle(design, 'secondary')}>  {details}</Text>}
         </Styled>}
-        {layout === 'stacked' && title && organization && <Styled role="secondary" design={design}>{organization}</Styled>}
+        {layout === 'stacked' && primary && secondary && <Styled role="secondary" design={design}>{secondary}</Styled>}
         {(position === 'below' || (position === 'inline' && !title && !organization)) && details && <Styled role="secondary" design={design}>{details}</Styled>}
       </View>
       {position === 'right' && details && <Styled role="secondary" design={design} style={{ maxWidth: '42%', textAlign: 'right' }}>{details}</Styled>}
@@ -137,7 +189,8 @@ function entryBlocks(entry: Entry, section: Section, design: Design): Block[] {
   }
   for (const [key, label, type] of entryFields(section.kind)) {
     const value = get(key);
-    if (!value || ['title', 'organization', 'start', 'end', 'location', 'current', 'noExpiry'].includes(key)) continue;
+    if (!value || ['title', 'organization', 'start', 'end', 'location', 'current', 'noExpiry'].includes(key)
+      || (key === 'items' && groupedSkill) || (key === 'grades' && grade) || key === projectLink) continue;
     if (key === 'items') {
       const items = value.split(/\n|,/).map(item => item.trim()).filter(Boolean);
       (section.mode === 'list' ? items : [items.join(section.mode === 'grouped' ? '  ·  ' : ', ')]).forEach(item => blocks.push(
@@ -153,7 +206,7 @@ function entryBlocks(entry: Entry, section: Section, design: Design): Block[] {
   for (const paragraph of entry.paragraphs) {
     if (!paragraph.spans.some(span => span.text.trim())) continue;
     const isBullet = paragraph.kind === 'bullet';
-    blocks.push(richBlock(design, paragraph.spans, isBullet ? mark : '', isBullet ? design.spacing.bullet : design.spacing.paragraph));
+    blocks.push(richBlock(design, paragraph.spans, isBullet ? mark : '', isBullet ? design.spacing.bullet : design.spacing.paragraph, compact));
   }
   if (blocks.length) {
     blocks[0].margin = design.spacing.entry;
@@ -161,14 +214,26 @@ function entryBlocks(entry: Entry, section: Section, design: Design): Block[] {
   }
   return blocks;
 }
-function sectionBlocks(section: Section, design: Design): Block[] {
+function sectionBlocks(section: Section, design: Design, template: TemplateId): Block[] {
+  const compact = template === 'compact-professional';
   const accent = section.design.divider ?? design.divider;
+  const entries = section.entries.filter(hasEntry);
+  const inlineCertifications = compact && section.kind === 'certifications' && entries.every(entry =>
+    displayField(entry, 'title') && !Object.keys(entry.fields).some(key => !['title', 'website'].includes(key) && displayField(entry, key)) &&
+    !entry.paragraphs.some(paragraph => paragraph.spans.some(span => span.text.trim())));
   return [{
     margin: section.design.spacing ?? design.spacing.section, keep: true,
-    content: <View style={accent ? { borderBottomWidth: 0.75, borderBottomColor: design.colors.divider } : {}}>
-      <Styled role="heading" design={design} heading={section.design} style={{ paddingBottom: design.spacing.heading, borderLeftColor: design.colors.accent, borderLeftWidth: accent ? 1.5 : 0, paddingLeft: accent ? 4 : 0 }}>{section.title}</Styled>
+    content: <View style={accent ? { borderBottomWidth: compact ? 1.2 : 0.75, borderBottomColor: design.colors.divider } : {}}>
+      <Styled role="heading" design={design} heading={section.design} style={{ paddingBottom: design.spacing.heading, borderLeftColor: design.colors.accent, borderLeftWidth: accent && !compact ? 1.5 : 0, paddingLeft: accent && !compact ? 4 : 0 }}>{section.title}</Styled>
     </View>,
-  }, ...section.entries.filter(hasEntry).flatMap(entry => entryBlocks(entry, section, design))];
+  }, ...(inlineCertifications ? [{
+    margin: design.spacing.entry, content: <Styled role="body" design={design}>
+      {entries.map((entry, index) => <Text key={entry.id}>
+        {index > 0 && '   •   '}
+        {contactLink({ label: displayField(entry, 'title'), href: displayField(entry, 'website'), icon: 'link' }, design, displayField(entry, 'title'))}
+      </Text>)}
+    </Styled>,
+  }] : entries.flatMap(entry => entryBlocks(entry, section, design, template)))];
 }
 const blockView = (block: Block, index: number) => <View key={index} minPresenceAhead={block.keep ? 16 : 0} style={{ paddingTop: block.margin ?? 0 }}>{block.content}</View>;
 function pageStyle(design: Design) {
@@ -254,7 +319,7 @@ export async function renderResume(snapshot: Snapshot, photo?: string) {
     return pdf(<Document {...metadata}>{batches.map((batch, index) => <Page key={index} size={design.size} style={page}>
       {index === 0 && header}
       {design.repeatingHeader && hasName && <View fixed render={({ pageNumber }) => pageNumber === 1 ? null : <Header snapshot={snapshot} repeat />} />}
-      {batch.flatMap(section => sectionBlocks(section, design)).map(blockView)}
+      {batch.flatMap(section => sectionBlocks(section, design, snapshot.template)).map(blockView)}
       <PageNumber design={design} />
     </Page>)}</Document>).toBlob();
   }
@@ -268,8 +333,8 @@ export async function renderResume(snapshot: Snapshot, photo?: string) {
   const repeatHeight = design.repeatingHeader && hasName ? (await measure([{ content: repeatHeader }], width))[0] + design.spacing.heading : 0;
   const pages: ReactNode[] = [];
   for (const batch of batches) {
-    const main = batch.filter(section => section.column === 'main').flatMap(section => sectionBlocks(section, design));
-    const sidebar = batch.filter(section => section.column === 'sidebar').flatMap(section => sectionBlocks(section, design));
+    const main = batch.filter(section => section.column === 'main').flatMap(section => sectionBlocks(section, design, snapshot.template));
+    const sidebar = batch.filter(section => section.column === 'sidebar').flatMap(section => sectionBlocks(section, design, snapshot.template));
     const first = pages.length === 0;
     const capacity = (index: number) => height - (first && index === 0 ? headerHeight : repeatHeight) - 2;
     if (capacity(0) < 0 || capacity(1) < 0) throw new Error('The PDF header is taller than the page. Reduce the text size or margins.');

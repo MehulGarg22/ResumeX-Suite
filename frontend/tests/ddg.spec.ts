@@ -42,7 +42,7 @@ test('creates and reopens a resume, previews and saves its exact downloaded PDF'
   expect((await page.request.get(remote.url).then(response => response.body())).equals(data)).toBe(true);
 });
 
-test('all five templates render searchable fonts and links including multipage columns', async ({ page }) => {
+test('all templates render searchable fonts and links including multipage columns', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const previewPath = '/src/preview.tsx';
@@ -120,6 +120,30 @@ test('all five templates render searchable fonts and links including multipage c
   expect(two.pages.length).toBeGreaterThan(1);
   expect(two.pages.join(' ')).toContain('Experience marker 29');
   expect(two.pages.join(' ')).toContain('Target marker 32');
+});
+
+test('creates a blank Compact Professional resume with the reference layout defaults', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New resume' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create a resume' });
+  await dialog.getByRole('combobox').selectOption('compact-professional');
+  await dialog.getByLabel('Resume name', { exact: true }).fill('Compact layout check');
+  await dialog.getByRole('button', { name: 'Create resume', exact: true }).click();
+  await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('');
+  const resumeId = page.url().split('/').at(-1);
+  const response = await page.request.get('/api/resumes/' + resumeId);
+  expect(response.ok()).toBe(true);
+  const { snapshot } = await response.json();
+  expect(snapshot.template).toBe('compact-professional');
+  expect(snapshot.design.header).toMatchObject({ align: 'center', contact: 'grouped' });
+  expect(snapshot.content.personal).toEqual({});
+  expect(snapshot.content.links).toEqual([]);
+  expect(snapshot.content.sections.map((section: { title: string }) => section.title)).toEqual([
+    'Professional Summary', 'Skills', 'Work Experience', 'Personal Project', 'Education', 'Certifications',
+  ]);
+  await page.getByLabel('Full name', { exact: true }).fill('Example Candidate');
+  await page.getByLabel('Email', { exact: true }).fill('candidate@example.test');
+  await expect(page.locator('.pdf-page canvas')).toBeVisible();
 });
 
 test('mobile editor exposes both tabs without horizontal overflow', async ({ page }) => {

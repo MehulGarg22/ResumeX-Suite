@@ -143,7 +143,9 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .template-thumb.two-column { background: #f2e9e3; }
 .mini-sheet { width: 5.5rem; height: 7.1rem; padding: .62rem .55rem; background: #fff; box-shadow: 0 .15rem .55rem #26342e26; transform-origin: center; }
 .mini-header { width: 57%; height: .19rem; background: currentColor; margin-bottom: .58rem; }
-.minimalist .mini-header { margin-inline: auto; }
+.minimalist .mini-header, .compact-professional .mini-header { margin-inline: auto; }
+.compact-professional .mini-header { margin-bottom: .78rem; }
+.compact-professional .mini-grid b { width: 100%; border-radius: 0; }
 .mini-grid { display: grid; }
 .mini-grid > div + div { display: none; }
 .two-column .mini-grid { grid-template-columns: 1fr 1.65fr; gap: .3rem; }

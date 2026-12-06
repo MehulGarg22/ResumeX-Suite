@@ -9,7 +9,7 @@ import { TextField } from './ui';
 
 afterEach(cleanup);
 describe('resume data', () => {
-  it('validates defaults across all five templates', () => {
+  it('validates defaults across all templates', () => {
     for (const template of templates) expect(draftSchema.safeParse(newDraft(template.id)).success).toBe(true);
   });
   it('only converts HTTP and HTTPS URLs into clickable links', () => {

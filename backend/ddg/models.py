@@ -13,11 +13,12 @@ Checksum = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Kind = Literal["summary", "experience", "education", "projects", "skills", "certifications",
                "awards", "publications", "achievements", "languages", "courses", "internships",
                "volunteering", "memberships", "interests", "references", "custom"]
-TemplateId = Literal["classic", "modern", "minimalist", "software", "two-column"]
+TemplateId = Literal["classic", "modern", "minimalist", "software", "two-column", "compact-professional"]
 Font = Literal["Inter", "Lato", "Source Sans 3", "Noto Sans", "Noto Serif", "Roboto"]
 Align = Literal["left", "center", "right", "justify"]
 Bullets = Literal["dot", "dash", "square", "none"]
 Position = Literal["inline", "below", "right"]
+DateFormat = Literal["short", "long", "numeric", "year"]
 EntryLayout = Literal["stacked", "inline"]
 Mime = Literal["application/pdf", "image/png", "image/jpeg"]
 
@@ -81,7 +82,7 @@ class Spacing(Model):
 
 class Header(Model):
     align: Literal["left", "center"]
-    contact: Literal["single", "multiple"]
+    contact: Literal["single", "multiple", "grouped"]
     icons: bool
     photo: Literal["left", "right", "none"]
 
@@ -99,7 +100,7 @@ class Design(Model):
     colors: Colors
     spacing: Spacing
     header: Header
-    dateFormat: Literal["short", "long", "numeric", "year"]
+    dateFormat: DateFormat
     divider: bool
     bullets: Bullets
     datePosition: Position
@@ -116,6 +117,7 @@ class SectionDesign(Model):
     divider: bool | None = Field(None, exclude_if=lambda value: value is None)
     bullets: Bullets | None = Field(None, exclude_if=lambda value: value is None)
     datePosition: Position | None = Field(None, exclude_if=lambda value: value is None)
+    dateFormat: DateFormat | None = Field(None, exclude_if=lambda value: value is None)
     entryLayout: EntryLayout | None = Field(None, exclude_if=lambda value: value is None)
 
 

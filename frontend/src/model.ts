@@ -19,7 +19,7 @@ export const kinds = [
   'memberships', 'interests', 'references', 'custom',
 ] as const;
 export const fonts = ['Inter', 'Lato', 'Source Sans 3', 'Noto Sans', 'Noto Serif', 'Roboto'] as const;
-export const templateId = z.enum(['classic', 'modern', 'minimalist', 'software', 'two-column']);
+export const templateId = z.enum(['classic', 'modern', 'minimalist', 'software', 'two-column', 'compact-professional']);
 export const alignments = ['left', 'center', 'right', 'justify'] as const;
 export const typography = z.object({
   family: z.enum(fonts), size: z.number().min(5).max(48),
@@ -29,6 +29,7 @@ export const typography = z.object({
 export const roles = ['name', 'headline', 'heading', 'title', 'body', 'secondary'] as const;
 export const bulletStyles = ['dot', 'dash', 'square', 'none'] as const;
 export const datePositions = ['inline', 'below', 'right'] as const;
+export const dateFormats = ['short', 'long', 'numeric', 'year'] as const;
 export const entryLayouts = ['stacked', 'inline'] as const;
 export const designSchema = z.object({
   size: z.enum(['A4', 'LETTER']), unit: z.enum(['pt', 'mm']),
@@ -38,12 +39,12 @@ export const designSchema = z.object({
   type: z.object(Object.fromEntries(roles.map(role => [role, typography])) as Record<typeof roles[number], typeof typography>),
   colors: z.object({ name: color, headline: color, heading: color, body: color, secondary: color, link: color, divider: color, accent: color, background: color }),
   spacing: z.object({ header: length(40), section: length(36), heading: length(20), entry: length(24), paragraph: length(16), bullet: length(14), line: length(8), column: length(48) }),
-  header: z.object({ align: z.enum(['left', 'center']), contact: z.enum(['single', 'multiple']), icons: z.boolean(), photo: z.enum(['left', 'right', 'none']) }),
-  dateFormat: z.enum(['short', 'long', 'numeric', 'year']),
+  header: z.object({ align: z.enum(['left', 'center']), contact: z.enum(['single', 'multiple', 'grouped']), icons: z.boolean(), photo: z.enum(['left', 'right', 'none']) }),
+  dateFormat: z.enum(dateFormats),
   divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), entryLayout: z.enum(entryLayouts),
 });
 export const sectionDesignSchema = typography.pick({ align: true, size: true, weight: true, italic: true, caps: true })
-  .extend({ spacing: length(36), divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), entryLayout: z.enum(entryLayouts) }).partial();
+  .extend({ spacing: length(36), divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), dateFormat: z.enum(dateFormats), entryLayout: z.enum(entryLayouts) }).partial();
 export const spanSchema = z.object({ text: field, bold: z.boolean(), italic: z.boolean(), underline: z.boolean(), href: short });
 export const paragraphSchema = z.object({ id: identifier, kind: z.enum(['paragraph', 'bullet']), spans: z.array(spanSchema).max(20) });
 export const entrySchema = z.object({ id: identifier, hidden: z.boolean(), hiddenFields, fields, paragraphs: z.array(paragraphSchema).max(100) });

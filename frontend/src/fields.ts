@@ -1,10 +1,10 @@
-import type { Entry, Section, SectionKind } from './model';
+import type { Design, Entry, Section, SectionKind, TemplateId } from './model';
 
 export type Field = [key: string, label: string, type?: 'url' | 'email' | 'tel' | 'month' | 'textarea' | 'flag'];
 export const personalFields: Field[] = [
   ['name', 'Full name'], ['headline', 'Professional headline'], ['email', 'Email', 'email'],
   ['phone', 'Phone', 'tel'], ['city', 'City'], ['state', 'State or province'],
-  ['country', 'Country'], ['address', 'Street address'], ['linkedin', 'LinkedIn', 'url'],
+  ['country', 'Country'], ['address', 'Street address'], ['relocation', 'Relocation preference'], ['linkedin', 'LinkedIn', 'url'],
   ['github', 'GitHub', 'url'], ['portfolio', 'Portfolio', 'url'],
 ];
 const dates: Field[] = [['start', 'Start date', 'month'], ['end', 'End date', 'month'], ['current', 'Current', 'flag']];
@@ -27,6 +27,9 @@ export const hasEntry = (entry: Entry) => !entry.hidden && (
   entry.paragraphs.some(paragraph => paragraph.spans.some(span => span.text.trim()))
 );
 export const hasSection = (section: Section) => !section.hidden && section.entries.some(hasEntry);
+export const defaultDateFormat = (section: Section, design: Design, template: TemplateId): Design['dateFormat'] =>
+  template === 'compact-professional' && section.kind === 'education' ? 'year' : design.dateFormat;
+
 export function dateLabel(value: string, format: string) {
   if (!/^\d{4}-\d{2}$/.test(value)) return value;
   const [year, month] = value.split('-').map(Number);
