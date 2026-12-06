@@ -12,18 +12,44 @@ $map = @{}
 foreach ($item in $items) { $map[$item.OutputKey] = $item.OutputValue }
 $origin = $map.DDGFrontendUrl
 $api = $map.DDGApiUrl
-$preflight = Invoke-WebRequest -UseBasicParsing -Uri "$api/api/resumes" -Method Options -Headers @{
-    Origin = $origin
-    'Access-Control-Request-Method' = 'GET'
-    'Access-Control-Request-Headers' = 'authorization'
+$apiId = ([uri]$api).Host.Split('.')[0]
+$routeResponse = aws apigatewayv2 get-routes --api-id $apiId --profile $Profile --region $Region --output json --no-cli-pager | ConvertFrom-Json
+if ($LASTEXITCODE -or !$routeResponse.Items) { throw 'Unable to read the deployed DDG routes.' }
+foreach ($route in $routeResponse.Items) {
+    if ($route.RouteKey -notmatch '^(GET|POST|PUT|PATCH|DELETE) /api/' -or $route.RouteKey -match '\+\}' -or
+        $route.AuthorizationType -ne 'JWT' -or !$route.AuthorizerId -or
+        'ddg-api/resumes' -notin $route.AuthorizationScopes -or !$route.Target) {
+        throw "Unexpected route or authorization for $($route.RouteKey)."
+    }
 }
-if ($preflight.Headers['Access-Control-Allow-Origin'] -ne $origin) { throw 'CORS preflight origin mismatch.' }
+$probes = @(
+    @{ Path = '/api/resumes'; Method = 'GET' }
+    @{ Path = '/api/import/file'; Method = 'POST' }
+    @{ Path = '/api/resumes/ddg-smoke/exports/ddg-smoke'; Method = 'PATCH' }
+    @{ Path = '/api/resumes/ddg-smoke/originals/ddg-smoke/complete'; Method = 'POST' }
+)
+foreach ($probe in $probes) {
+    $uri = "$api$($probe.Path)"
+    $preflight = Invoke-WebRequest -UseBasicParsing -Uri $uri -Method Options -Headers @{
+        Origin = $origin
+        'Access-Control-Request-Method' = $probe.Method
+        'Access-Control-Request-Headers' = 'authorization,content-type'
+    }
+    if ($preflight.Headers['Access-Control-Allow-Origin'] -ne $origin) { throw "CORS preflight origin mismatch on $($probe.Path)." }
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $uri -Method $probe.Method -ErrorAction Stop | Out-Null
+        throw "Public request unexpectedly received access to $($probe.Path)."
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -notin 401,403) { throw }
+    }
+}
 try {
-    Invoke-WebRequest -UseBasicParsing -Uri "$api/api/resumes" -ErrorAction Stop | Out-Null
-    throw 'Public request unexpectedly received access to the API.'
+    Invoke-WebRequest -UseBasicParsing -Uri "$api/api/ddg-unregistered-smoke-route" -ErrorAction Stop | Out-Null
+    throw 'An unregistered route unexpectedly responded.'
 } catch {
-    if (![int]$_.Exception.Response.StatusCode -or [int]$_.Exception.Response.StatusCode -notin 401,403) { throw }
+    if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
 }
+Write-Output "Verified $($routeResponse.Items.Count) explicit routes with JWT authorization. CORS preflight and the unregistered-route check passed."
 if ($ProbeLambda) {
     $function = aws cloudformation describe-stack-resource --stack-name $Stack --logical-resource-id DDGFunction --profile $Profile --region $Region --query 'StackResourceDetail.PhysicalResourceId' --output text --no-cli-pager
     if ($LASTEXITCODE -or !$function) { throw 'Unable to locate the DDG Lambda for the runtime probe.' }

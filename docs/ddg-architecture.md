@@ -2,7 +2,7 @@
 
 The React/Vite frontend is distributed through CloudFront using a private S3 REST origin and origin access control. Hash routes keep all page navigation in the application shell. Hashed JS, CSS, and font assets use long cache lifetimes. Runtime configuration and entry HTML have their own cache policies. The PDF is produced by React PDF, and PDF.js displays that Blob.
 
-The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway HTTP API. JWT claims come from the API Gateway authorizer. The API checks the designated owner sub, token type, expiration, and access-token scope. Deployment uses Cognito Lite classic hosted UI with code and PKCE. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Logs retain request ID, status, and latency for seven days.
+The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway. CloudFormation names each operation by its HTTP method and path. API Gateway verifies the Cognito access token and routes the request to the corresponding FastAPI handler. FastAPI checks the designated owner sub, token type, expiration, and access-token scope. Deployment uses Cognito Lite classic hosted UI with code and PKCE. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Gateway access logs record the matched route, request ID, status, and latency for seven days.
 
 ## Records and consistency
 
@@ -27,17 +27,93 @@ Backup restoration checks archive paths, record references, limits, IDs, and che
 
 ## API routes
 
-| Operation | API |
-| --- | --- |
-| Session and settings | `GET /api/session`, `GET/PUT /api/settings` |
-| Drafts | `GET/POST /api/resumes`, `GET/PUT/DELETE /api/resumes/{id}`, `POST …/duplicate`, `POST …/copy-sections` |
-| Revisions | `GET/POST …/revisions`, `GET …/revisions/{id}`, `POST …/revisions/{id}/restore` |
-| Exact PDFs | `GET/POST …/exports`, `PATCH/DELETE …/exports/{id}`, `POST …/complete`, `GET …/download` |
-| Originals | `GET/POST /api/resumes/{id}/originals`, `DELETE …/originals/{id}`, `POST …/complete`, `GET …/download` |
-| Photos | `GET/POST /api/assets`, `POST …/{id}/complete`, `GET …/{id}/download`, `DELETE …/{id}` for pending uploads |
-| Presets | `GET/POST /api/presets`, `DELETE /api/presets/{id}` |
-| Import | `POST /api/import/text`, `POST /api/import/file` |
-| Backup | `GET /api/backup/manifest`, `GET /api/backup/{collection}`, `POST /api/backup/stage`, `POST /api/backup/restore` |
-| Upload cleanup | `POST /api/maintenance/abandoned-uploads` |
+In AWS, use the base URL from the `DDGApiUrl` CloudFormation output. Every operation below requires the DDG owner's Cognito access token in the `Authorization: Bearer <token>` header. API Gateway handles browser preflight requests for the configured CloudFront origin. On Windows, the local backend exposes an interactive API explorer at `http://127.0.0.1:8000/docs` by default.
+
+### Session
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/session` | Check the signed-in owner |
+
+### Resume drafts and variants
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/resumes` | List resume drafts |
+| `POST` | `/api/resumes` | Create a draft |
+| `GET` | `/api/resumes/{resume_id}` | Open a draft |
+| `PUT` | `/api/resumes/{resume_id}` | Save changes to a draft |
+| `DELETE` | `/api/resumes/{resume_id}` | Delete a draft |
+| `POST` | `/api/resumes/{resume_id}/duplicate` | Duplicate as a copy or variant |
+| `POST` | `/api/resumes/{resume_id}/copy-sections` | Copy selected sections |
+
+### Saved revisions
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/resumes/{resume_id}/revisions` | List saved revisions |
+| `POST` | `/api/resumes/{resume_id}/revisions` | Save a revision |
+| `GET` | `/api/resumes/{resume_id}/revisions/{revision_id}` | Read a revision |
+| `POST` | `/api/resumes/{resume_id}/revisions/{revision_id}/restore` | Restore a revision to the draft |
+
+### Archived PDF exports
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/resumes/{resume_id}/exports` | List archived PDFs |
+| `POST` | `/api/resumes/{resume_id}/exports` | Start a PDF upload |
+| `POST` | `/api/resumes/{resume_id}/exports/{export_id}/complete` | Verify and complete the PDF upload |
+| `GET` | `/api/resumes/{resume_id}/exports/{export_id}/download` | Get a PDF download URL |
+| `PATCH` | `/api/resumes/{resume_id}/exports/{export_id}` | Rename a saved PDF |
+| `DELETE` | `/api/resumes/{resume_id}/exports/{export_id}` | Delete a saved PDF |
+
+### Original documents
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/resumes/{resume_id}/originals` | List original documents |
+| `POST` | `/api/resumes/{resume_id}/originals` | Start an original upload |
+| `POST` | `/api/resumes/{resume_id}/originals/{original_id}/complete` | Verify and complete the original upload |
+| `GET` | `/api/resumes/{resume_id}/originals/{original_id}/download` | Get an original download URL |
+| `DELETE` | `/api/resumes/{resume_id}/originals/{original_id}` | Delete an original document |
+
+### Photo uploads
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/assets` | List photos |
+| `POST` | `/api/assets` | Start a photo upload |
+| `POST` | `/api/assets/{asset_id}/complete` | Verify and complete the photo upload |
+| `GET` | `/api/assets/{asset_id}/download` | Get a photo download URL |
+| `DELETE` | `/api/assets/{asset_id}` | Delete a pending photo upload |
+
+### Design presets and library settings
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/presets` | List design presets |
+| `POST` | `/api/presets` | Save a design preset |
+| `DELETE` | `/api/presets/{preset_id}` | Delete a design preset |
+| `GET` | `/api/settings` | Read library settings |
+| `PUT` | `/api/settings` | Save library settings |
+
+### Resume import
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/import/text` | Review pasted resume text |
+| `POST` | `/api/import/file` | Review an uploaded PDF or DOCX |
+
+### Backup and maintenance
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/backup/manifest` | Read backup metadata |
+| `GET` | `/api/backup/{collection}` | List records in a backup collection |
+| `POST` | `/api/backup/stage` | Stage a file for restore |
+| `POST` | `/api/backup/restore` | Restore a backup |
+| `POST` | `/api/maintenance/abandoned-uploads` | Clean up abandoned uploads |
+
+The backup collections are `resumes`, `revisions`, `exports`, `originals`, `assets`, and `presets`.
 
 List responses contain `items` and `cursor`. Errors include a brief message and may include validation paths. Production OpenAPI and development file routes are inactive.
