@@ -21,6 +21,20 @@ npm.cmd start
 
 Open [DDG](http://localhost:3000/#/dashboard). The frontend reads its localhost development settings automatically and proxies API requests to IPv4 loopback port 8000. Local records exist for the lifetime of the Python process. Use the app backup before stopping a local workspace.
 
+## Netlify deployment from GitHub
+
+Push this repository with `netlify.toml` at its root, alongside `frontend/` and
+`backend/`. Netlify uses `frontend` as the base directory, runs `npm run build`
+there, and publishes `build` relative to that base (`frontend/build`). These
+settings are stored in `netlify.toml`; no folder restructuring is needed.
+
+Keep the public frontend configuration variables `REACT_APP_BASE_URL`,
+`REACT_APP_USER_POOL_ID`, and `REACT_APP_CLIENT_ID` in the Netlify build environment.
+Never add AWS credentials or a Cognito client secret to frontend variables.
+Netlify performs the production build after the GitHub push; a local build is
+not required for this workflow. AWS API and S3 CORS must separately allow the
+Netlify site's exact HTTPS origin for signed-in API calls and file transfers.
+
 ## Verification
 
 ```powershell
