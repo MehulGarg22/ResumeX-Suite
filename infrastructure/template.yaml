@@ -2,6 +2,11 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Dynamic Document Generation (DDG) private resume builder
 Parameters:
+  DDGFrontendOrigin:
+    Type: String
+    Default: https://resumexsuite.netlify.app
+    AllowedPattern: 'https://[A-Za-z0-9.-]+(:[0-9]+)?'
+    Description: Additional exact HTTPS frontend origin; no trailing slash or path
   DDGSuffix:
     Type: String
     MinLength: 3
@@ -239,6 +244,7 @@ Resources:
         CorsRules:
         - AllowedOrigins:
           - Fn::Sub: https://${DDGDistribution.DomainName}
+          - Ref: DDGFrontendOrigin
           AllowedMethods:
           - GET
           - PUT
@@ -410,6 +416,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
         - Fn::Sub: https://${DDGDistribution.DomainName}
+        - Ref: DDGFrontendOrigin
         AllowMethods:
         - GET
         - POST

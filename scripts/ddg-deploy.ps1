@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Profile,
     [string]$Region = 'ap-south-1',
     [string]$Stack = 'ddg-stack',
+    [ValidatePattern('^https://[A-Za-z0-9.-]+(:[0-9]+)?$')][string]$FrontendOrigin = 'https://resumexsuite.netlify.app',
     [ValidatePattern('^[a-z0-9]{3,10}$')][string]$Suffix = 'resume',
     [ValidatePattern('^$|^[a-f0-9-]{36}$')][string]$OwnerSub = '',
     [ValidatePattern('^$|^[a-z0-9-]+_[A-Za-z0-9]+$')][string]$ExternalCognitoPoolId,
@@ -32,7 +33,7 @@ if ($LASTEXITCODE) { throw 'SAM validation failed.' }
 $arguments = @('deploy', '--template-file', $template, '--stack-name', $Stack, '--profile', $Profile, '--region', $Region,
     '--capabilities', 'CAPABILITY_IAM', '--resolve-s3', '--confirm-changeset', '--no-fail-on-empty-changeset',
     '--tags', 'Project=Dynamic Document Generation DDG')
-$overrides = foreach ($name in 'Suffix','OwnerSub','ExternalCognitoPoolId','ExternalCognitoClientId','ExternalCognitoDomainPrefix','ExternalCognitoOwnerSub') {
+$overrides = foreach ($name in 'FrontendOrigin','Suffix','OwnerSub','ExternalCognitoPoolId','ExternalCognitoClientId','ExternalCognitoDomainPrefix','ExternalCognitoOwnerSub') {
     if ($PSBoundParameters.ContainsKey($name)) {
         "DDG$name=$($PSBoundParameters[$name])"
     }

@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Profile,
     [string]$Region = 'ap-south-1',
     [string]$Stack = 'ddg-stack',
+    [string]$Origin = '',
     [switch]$FrontendUploaded,
     [switch]$ProbeLambda
 )
@@ -10,7 +11,7 @@ $items = aws cloudformation describe-stacks --stack-name $Stack --profile $Profi
 if ($LASTEXITCODE -or !$items) { throw 'Unable to read DDG stack outputs.' }
 $map = @{}
 foreach ($item in $items) { $map[$item.OutputKey] = $item.OutputValue }
-$origin = $map.DDGFrontendUrl
+if (!$Origin) { $Origin = $map.DDGFrontendUrl }
 $api = $map.DDGApiUrl
 $apiId = ([uri]$api).Host.Split('.')[0]
 $routeResponse = aws apigatewayv2 get-routes --api-id $apiId --profile $Profile --region $Region --output json --no-cli-pager | ConvertFrom-Json
@@ -23,12 +24,10 @@ foreach ($route in $routeResponse.Items) {
         throw "Unexpected route or authorization for $($route.RouteKey)."
     }
 }
-$probes = @(
-    @{ Path = '/api/resumes'; Method = 'GET' }
-    @{ Path = '/api/import/file'; Method = 'POST' }
-    @{ Path = '/api/resumes/ddg-smoke/exports/ddg-smoke'; Method = 'PATCH' }
-    @{ Path = '/api/resumes/ddg-smoke/originals/ddg-smoke/complete'; Method = 'POST' }
-)
+$probes = foreach ($route in $routeResponse.Items) {
+    $method, $path = $route.RouteKey.Split(' ', 2)
+    @{ Path = [regex]::Replace($path, '\{[^}]+\}', 'ddg-smoke'); Method = $method }
+}
 foreach ($probe in $probes) {
     $uri = "$api$($probe.Path)"
     $preflight = Invoke-WebRequest -UseBasicParsing -Uri $uri -Method Options -Headers @{
