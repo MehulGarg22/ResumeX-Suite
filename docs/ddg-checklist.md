@@ -4,7 +4,9 @@
 | --- | --- |
 | Preflight | All 10 PDF pages and sections 01–21 reviewed. The workspace copy matched the attachment by SHA-256. |
 | Renderer | Chrome verified five templates, both paper sizes, searchable text and links, manual section breaks, and multipage two-column output. |
-| Cloud foundation | SAM lint passed. Cloud creation has conditional owner approval. Verification is pending because AWS CLI could not find the authorized `ddg` profile. |
+| Cloud foundation | CloudFormation created `ddg-stack` in Mumbai through the verified Free account. Cognito rejected the initial tag format. The failed attempt left no live application resources, and provisioning succeeded with the corrected tag value. |
+| AWS boundaries | Verified Cognito Lite and classic hosted login with admin-only users, the public authorization-code client, exact CloudFront callback/logout URLs, on-demand DynamoDB with deletion protection, a deployed CloudFront distribution, and private SSE-S3 buckets. CORS preflight, API rejection without authentication, and Amazon Linux Lambda startup passed. |
+| AWS owner | Cognito accepted the single-owner invitation. The stack update bound Lambda to that Cognito subject and restricted its DynamoDB partition and S3 prefix to that owner. The public-boundary checks passed again after the update, and the AWS account remained on its active Free plan. |
 | Resume editor | TypeScript and five Vitest tests passed. Five Chrome tests passed, including mobile layout, offline recovery, save conflicts, axe WCAG-tagged scans, and keyboard dialog navigation. |
 | Records and imports | Six backend tests passed, covering conflicts, variant and revision isolation, exact file bytes, replay, authorization, backup collision handling, and DOCX and invalid-file review. Chrome verified import of a rendered DDG PDF. |
 | Dependencies | npm audit and Python advisory checks reported no known vulnerabilities for the pinned dependency sets. Bundled notice and license inventory generated from the lockfiles and vendored fonts. |
@@ -12,12 +14,11 @@
 
 ## Windows preflight
 
-Verified Node.js 22.14.0, npm 10.9.2, Git 2.40.1, AWS CLI 2.34.48 and SAM CLI 1.165.0. Installed signed Python 3.13.13 with approval and created a project virtual environment. SAM's bundled Python also reports 3.13.13 and lacks `venv`. AWS STS initially returned `NoCredentials` and later reported that the selected `ddg` profile did not exist.
+Verified Node.js 22.14.0, npm 10.9.2, Git 2.40.1, AWS CLI 2.34.48 and SAM CLI 1.165.0. Installed signed Python 3.13.13 with approval and created a project virtual environment. SAM's bundled Python also reports 3.13.13 and lacks `venv`. The owner authenticated the local `ddg` profile through AWS console sign-in.
 
 ## Acceptance still pending
 
-- Verify the actual Free plan, credits and regional eligibility. Deploy the stack, configure the sole Cognito user, upload the front end after compilation, and run authenticated and unauthorized AWS smoke checks.
-- Verify actual Lambda imports under Amazon Linux 2023. Windows packaging checks verify the archive and native binary architecture.
+- Upload the frontend after the owner’s separate compilation and run signed-in AWS acceptance, including the Lambda document-import worker.
 - Finish the full field/control matrix and assess accessibility beyond the automated dashboard/editor and keyboard-dialog checks. Verify live-account persistence, restore and redeployment acceptance.
 - Keep a verified copy of the portable archive in a second independent owner-controlled location. A live second-account exercise requires its own approval.
 - The pinned Starlette test client emits one deprecation warning about its test-only HTTP client. It does not affect the Lambda dependency set.

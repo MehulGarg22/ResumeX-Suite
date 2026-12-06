@@ -9,7 +9,7 @@ aws login --profile ddg --region ap-south-1
 aws freetier get-account-plan-state --profile ddg --region us-east-1 --query '{Type:accountPlanType,Status:accountPlanStatus,Credits:accountPlanRemainingCredits,Expiry:accountPlanExpirationDate}'
 ```
 
-Use `ap-south-1` unless the target account requires a different eligible region. The application uses regional S3, DynamoDB, Cognito, Lambda, API Gateway and CloudWatch Logs plus global CloudFront. Stay on the Free account plan and avoid AWS Organizations, paid pricing commitments, and features that require a plan upgrade. SAM creates or reuses AWS-managed bootstrap artifact storage when using `--resolve-s3`. Inspect the change set before execution. The stack uses the AWS-compatible tag value `Dynamic Document Generation DDG` where AWS tag validation rejects parentheses.
+Use `ap-south-1` unless the target account requires a different eligible region. The application uses regional S3, DynamoDB, Cognito, Lambda, API Gateway and CloudWatch Logs plus global CloudFront. Stay on the Free account plan and avoid AWS Organizations, paid pricing commitments, and features that require a plan upgrade. SAM creates or reuses AWS-managed bootstrap artifact storage when using `--resolve-s3`. Inspect the change set before execution. The stack consistently uses the tag value `Dynamic Document Generation DDG`, which satisfies the AWS resource providers that reject parentheses.
 
 ## Package, deploy, and initialize the owner
 
@@ -18,7 +18,7 @@ Use `ap-south-1` unless the target account requires a different eligible region.
 3. In the target Cognito console, create the single owner in the pool identified by `DDGUserPoolId`. Use the owner’s email, set up a fresh password through the private Cognito workflow, and obtain that user’s `sub`. Keep passwords and sign-in details out of source and chat. The template configures the CloudFront URL as the exact callback and logout origin. [Cognito Lite](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html) · [API Gateway JWT authorizers](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
 4. Apply the same stack parameters with `scripts/ddg-deploy.ps1 -Profile ddg -OwnerSub <owner-sub> -ApprovedFreeAccount`. Maintain the suffix across both deployments.
 5. When compiled frontend artifacts are available, run `scripts/ddg-upload-frontend.ps1 -Profile ddg`. It generates runtime config from the new stack outputs, uploads hashed files to private S3, and invalidates the entry point and config. The owner requested that frontend compilation be handled separately.
-6. Run `scripts/ddg-smoke.ps1 -Profile ddg -FrontendUploaded`. Open the private app, sign in and test forms, autosave, imports, all templates, exact PDF history, variants and revisions, backup/restore, and inaccessible private resources. Record the outcomes in the phase checklist.
+6. Run `scripts/ddg-smoke.ps1 -Profile ddg -ProbeLambda` to check that the backend starts, rejects a request without authentication, and answers the configured CORS preflight. After uploading the frontend, add `-FrontendUploaded`. Open the private app, sign in and test forms, autosave, imports, all templates, exact PDF history, variants and revisions, backup/restore, and inaccessible private resources. Record the outcomes in the phase checklist.
 
 ## Credit estimate and monitoring
 

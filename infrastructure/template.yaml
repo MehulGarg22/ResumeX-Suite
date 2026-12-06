@@ -29,7 +29,7 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGOriginAccess:
     Type: AWS::CloudFront::OriginAccessControl
@@ -86,7 +86,7 @@ Resources:
             AllowedMethods: [GET, HEAD]
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
             ResponseHeadersPolicyId: !Ref DDGResponseHeaders
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGFrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -133,7 +133,7 @@ Resources:
             AllowedHeaders: [Content-Type, Content-Length, If-None-Match, x-amz-checksum-sha256]
             ExposedHeaders: [ETag, x-amz-checksum-sha256]
             MaxAge: 600
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGDataBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -169,7 +169,7 @@ Resources:
         - {AttributeName: PK, KeyType: HASH}
         - {AttributeName: SK, KeyType: RANGE}
       DeletionProtectionEnabled: true
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGUserPool:
     Type: AWS::Cognito::UserPool
@@ -190,7 +190,7 @@ Resources:
       AutoVerifiedAttributes: [email]
       AccountRecoverySetting:
         RecoveryMechanisms: [{Name: verified_email, Priority: 1}]
-      UserPoolTags: {Project: 'Dynamic Document Generation (DDG)'}
+      UserPoolTags: {Project: 'Dynamic Document Generation DDG'}
 
   DDGResourceServer:
     Type: AWS::Cognito::UserPoolResourceServer
@@ -232,7 +232,7 @@ Resources:
     Properties:
       LogGroupName: !Sub '/aws/apigateway/ddg-api-${DDGSuffix}'
       RetentionInDays: 7
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGApi:
     Type: AWS::Serverless::HttpApi
@@ -264,7 +264,7 @@ Resources:
     Properties:
       LogGroupName: !Sub '/aws/lambda/ddg-api-${DDGSuffix}'
       RetentionInDays: 7
-      Tags: [{Key: Project, Value: 'Dynamic Document Generation (DDG)'}]
+      Tags: [{Key: Project, Value: 'Dynamic Document Generation DDG'}]
 
   DDGFunctionRole:
     Type: AWS::IAM::Role
