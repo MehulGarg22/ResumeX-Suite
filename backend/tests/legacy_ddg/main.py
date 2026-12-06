@@ -102,7 +102,7 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None, 
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=origins if origins is not None else (["http://127.0.0.1:5173"] if development else []),
+        allow_origins=origins if origins is not None else (["http://localhost:3000", "http://127.0.0.1:5173"] if development else []),
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "If-None-Match"],
     )
 

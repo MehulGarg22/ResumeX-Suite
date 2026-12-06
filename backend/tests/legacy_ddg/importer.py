@@ -163,7 +163,7 @@ def file_review(data):
         raise ValueError("Select a text-based PDF or DOCX document.")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "ddg.importer"], input=data, capture_output=True,
+            [sys.executable, __file__], input=data, capture_output=True,
             timeout=TIMEOUT, check=False,
         )
     except subprocess.TimeoutExpired as error:

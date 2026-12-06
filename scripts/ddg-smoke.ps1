@@ -15,10 +15,11 @@ $api = $map.DDGApiUrl
 $apiId = ([uri]$api).Host.Split('.')[0]
 $routeResponse = aws apigatewayv2 get-routes --api-id $apiId --profile $Profile --region $Region --output json --no-cli-pager | ConvertFrom-Json
 if ($LASTEXITCODE -or !$routeResponse.Items) { throw 'Unable to read the deployed DDG routes.' }
+if ($routeResponse.Items.Count -ne 40) { throw 'Expected 40 DDG routes.' }
 foreach ($route in $routeResponse.Items) {
     if ($route.RouteKey -notmatch '^(GET|POST|PUT|PATCH|DELETE) /api/' -or $route.RouteKey -match '\+\}' -or
         $route.AuthorizationType -ne 'JWT' -or !$route.AuthorizerId -or
-        'ddg-api/resumes' -notin $route.AuthorizationScopes -or !$route.Target) {
+        $route.AuthorizationScopes.Count -gt 0 -or !$route.Target) {
         throw "Unexpected route or authorization for $($route.RouteKey)."
     }
 }
@@ -51,7 +52,8 @@ try {
 }
 Write-Output "Verified $($routeResponse.Items.Count) explicit routes with JWT authorization. CORS preflight and the unregistered-route check passed."
 if ($ProbeLambda) {
-    $function = aws cloudformation describe-stack-resource --stack-name $Stack --logical-resource-id DDGFunction --profile $Profile --region $Region --query 'StackResourceDetail.PhysicalResourceId' --output text --no-cli-pager
+    foreach ($logicalId in @('DDGSessionFunction','DDGResumesFunction','DDGRevisionsFunction','DDGExportsFunction','DDGOriginalsFunction','DDGAssetsFunction','DDGPresetsSettingsFunction','DDGImportFunction','DDGBackupMaintenanceFunction')) {
+    $function = aws cloudformation describe-stack-resource --stack-name $Stack --logical-resource-id $logicalId --profile $Profile --region $Region --query 'StackResourceDetail.PhysicalResourceId' --output text --no-cli-pager
     if ($LASTEXITCODE -or !$function) { throw 'Unable to locate the DDG Lambda for the runtime probe.' }
     $requestPath = [IO.Path]::GetTempFileName()
     $responsePath = [IO.Path]::GetTempFileName()
@@ -77,9 +79,8 @@ if ($ProbeLambda) {
         Remove-Item -LiteralPath $requestPath, $responsePath -Force
     }
 }
+}
 if ($FrontendUploaded) {
-    $config = Invoke-RestMethod -Uri "$origin/runtime-config.json"
-    if ($config.api -ne $api -or $config.client -ne $map.DDGClientId) { throw 'Frontend runtime settings mismatch.' }
     $shell = Invoke-WebRequest -UseBasicParsing -Uri "$origin/"
     if ($shell.Content -notmatch 'Dynamic Document Generation') { throw 'Frontend shell mismatch.' }
 }

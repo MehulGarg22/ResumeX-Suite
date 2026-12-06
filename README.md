@@ -1,46 +1,36 @@
 # Dynamic Document Generation (DDG)
 
-DDG is a private resume builder. It keeps a master resume, independent variants, named revisions, and downloaded PDF files in a single-owner workspace. The attached verified 10-page PDF is the project specification.
+DDG is a private resume builder with six templates, live browser PDF rendering, independent variants, immutable revisions, archived PDFs, PDF/DOCX originals, import review, design presets and backup restore.
+
+Use Node.js 22.12 or later and Python 3.13. The frontend uses React, TypeScript and Create React App. Nine Python Lambda handlers share Pydantic models and owner-scoped DynamoDB/private S3 storage. The local router uses the same handlers with memory stores.
 
 ## Windows development
 
-Use Node.js 22.12 or later, Python 3.13, AWS CLI v2, Git, and SAM CLI. If the Windows Store alias masks Python, set `DDG_PYTHON` to the real executable. All normal development traffic stays on the loopback interface. Development uses test doubles for DynamoDB and S3, so drafts disappear when the local backend restarts.
-
-From the repository root, run the backend in one PowerShell:
+From the repository root, start the backend in one PowerShell window.
 
 ```powershell
 & .\scripts\ddg-local-backend.ps1
 ```
 
-Use a second PowerShell for the frontend:
+In a second window, enter frontend and run the following.
 
 ```powershell
-Set-Location frontend
 npm.cmd ci
-$env:VITE_DDG_DEVELOPMENT = 'true'
-npm.cmd run dev
+npm.cmd start
 ```
 
-Open [DDG on localhost](http://127.0.0.1:5173/). Development OpenAPI is at [localhost:8000/docs](http://127.0.0.1:8000/docs).
+Open [DDG](http://localhost:3000/#/dashboard). The frontend reads its localhost development settings automatically and proxies API requests to IPv4 loopback port 8000. Local records exist for the lifetime of the Python process. Use the app backup before stopping a local workspace.
 
 ## Verification
 
 ```powershell
-# From backend
-& .\.venv\Scripts\python.exe -m pytest -q
-
-# From frontend
-npm.cmd run typecheck
-npm.cmd test
-# Set DDG_CHROME to an existing Chrome executable or install Playwright Chromium.
-npm.cmd run test:e2e
-
-# From the repository root
-$env:SAM_CLI_TELEMETRY = '0'
+$env:PYTHONPATH = (Resolve-Path backend).Path
+backend\.venv\Scripts\python.exe -m pytest -q
 sam validate --lint --template-file infrastructure/template.yaml --region ap-south-1
 & .\scripts\ddg-build-lambda.ps1
-# From the repository root with the backend virtual environment installed
-& .\backend\.venv\Scripts\python.exe .\scripts\ddg-verify-lambda.py
+backend\.venv\Scripts\python.exe scripts/ddg-verify-lambda.py
 ```
 
-See [verification and limitations](docs/ddg-checklist.md), [architecture and data model](docs/ddg-architecture.md), [deployment](docs/ddg-deployment.md), and [user guide](docs/ddg-user-guide.md). Third-party terms are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+In frontend, run typecheck, Jest with watch disabled, and test:e2e. Playwright starts disposable local servers. Stop an existing preview before testing with its default ports.
+
+The owner runs the frontend production build manually after generating the target account settings. See [deployment](docs/ddg-deployment.md), [architecture](docs/ddg-architecture.md), [verification](docs/ddg-checklist.md), and [conversion handoff](docs/ddg-phase-2-handoff.md).

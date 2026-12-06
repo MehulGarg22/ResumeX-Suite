@@ -19,7 +19,7 @@ export default defineConfig({
     {
       command: process.platform === 'win32'
         ? 'powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/ddg-local-backend.ps1 -Port ' + backendPort
-        : 'cd ../backend && .venv/bin/python -m uvicorn ddg.main:development_app --factory --host 127.0.0.1 --no-access-log --port ' + backendPort,
+        : 'cd ../backend && .venv/bin/python local_server.py --port ' + backendPort,
       url: 'http://localhost:' + backendPort + '/api/session', reuseExistingServer: false, timeout: 90_000,
     },
     {

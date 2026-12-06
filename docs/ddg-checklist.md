@@ -1,5 +1,9 @@
 # DDG implementation and verification
 
+## Nine-function AWS deployment
+
+On 6 December 2026, the active Free account held USD 199.74 in remaining credits and expired on 28 February 2027. The authorized backend change set completed with UPDATE_COMPLETE in ap-south-1. The existing workspace and external Cognito parameters were retained. All nine deployed Python 3.13 runtimes passed owner-scoped read or synthetic import checks, including the real Linux DOCX subprocess. Forty explicit HTTP API routes enforced JWT authorization and allowed the configured browser origin. All five owner records matched the pre-deployment snapshot, and both archived/original S3 PDFs matched their recorded SHA-256 checksums. The public Cognito client supports SRP and refresh tokens. Frontend production settings were generated into the ignored local environment file. The owner runs the frontend production build and upload separately.
+
 | Phase | Verification |
 | --- | --- |
 | Preflight | All 10 PDF pages and sections 01–21 reviewed. The workspace copy matched the attachment by SHA-256. |
@@ -26,3 +30,10 @@ Verified Node.js 22.14.0, npm 10.9.2, Git 2.40.1, AWS CLI 2.34.48 and SAM CLI 1.
 - Finish the full field/control matrix and assess accessibility beyond the automated dashboard/editor and keyboard-dialog checks. Verify live-account persistence, restore and redeployment acceptance.
 - Keep a verified copy of the portable archive in a second independent owner-controlled location. A live second-account exercise requires its own approval.
 - The pinned Starlette test client emits one deprecation warning about its test-only HTTP client. It does not affect the Lambda dependency set.
+
+
+## Backend conversion
+
+The production source now uses nine Python domain functions, a common layer and 40 routes. The local launcher uses the stdlib router. SAM lint passed and ten Linux packages passed source, CRC, size and ELF architecture checks. Final router and browser results are recorded in the phase handoff. Production build, AWS deployment and Linux cold-start acceptance remain owner-controlled release steps.
+
+Final conversion checks passed with 46 backend tests, 14 frontend unit tests and seven Chrome workflows on localhost:3000. All 40 template bindings match the Python routes. SAM lint and ten-artifact verification passed. PowerShell scripts parsed successfully. The production frontend build and AWS/Linux cold-start acceptance remain pending by owner instruction and local runtime availability.

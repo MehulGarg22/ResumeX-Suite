@@ -15,11 +15,9 @@ if (!$ApprovedFreeAccount) { throw 'Confirm Free account, credit balance, servic
 if ($Stack -notmatch '^ddg-') { throw 'Use a DDG stack name.' }
 $root = Split-Path -Parent $PSScriptRoot
 $template = Join-Path $root 'infrastructure/template.yaml'
-$package = Join-Path $root '.ddg-artifacts/lambda'
-if (!(Test-Path -LiteralPath (Join-Path $package 'ddg/main.py'))) {
-    $saved = Join-Path $root '.ddg-artifacts/ddg-lambda-linux-x86_64.zip'
-    if (!(Test-Path -LiteralPath $saved)) { throw 'Run ddg-build-lambda.ps1 or restore the verified Lambda ZIP.' }
-    Expand-Archive -LiteralPath $saved -DestinationPath $package
+$package = Join-Path $root '.ddg-artifacts/layer/python/ddg_common/http_utils.py'
+if (!(Test-Path -LiteralPath $package)) {
+    throw 'Run ddg-build-lambda.ps1 or restore and extract the verified common-layer ZIP to .ddg-artifacts/layer.'
 }
 $env:SAM_CLI_TELEMETRY = '0'
 $identity = aws sts get-caller-identity --profile $Profile --region $Region --no-cli-pager --output json | ConvertFrom-Json

@@ -11,3 +11,12 @@ pluggy==1.7.0
 pygments==2.21.0
 pytest==9.0.3
 uvicorn==0.41.0
+
+# Retired implementation used only as a regression oracle.
+annotated-doc==0.0.7
+anyio==4.16.0
+fastapi==0.135.1
+idna==3.21
+mangum==0.21.0
+python-multipart==0.0.34
+starlette==1.10.0

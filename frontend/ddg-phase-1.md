@@ -20,7 +20,7 @@ npm.cmd start
 
 Open [Your resumes](http://localhost:3000/#/dashboard). CRA reads `HOST=localhost` and `REACT_APP_DDG_DEVELOPMENT=true` from `.env.development`. Use a new terminal if a previous shell overrides these values. The proxy connects to the Python service over IPv4 loopback on port 8000. This test workspace opens directly and starts empty each time the Python process starts. Local edits can be preserved with **Backup and restore**.
 
-The private sign-in form uses the public Cognito pool ID, public app client ID and HTTPS API base address from the three corresponding `REACT_APP_*` variables in `.env.example`. With local development mode off, protected routes open only after the API returns a workspace owner. The temporary-password flow handles any attributes Cognito requires. The current AWS API expects the original OAuth scope. The new direct Cognito sign-in needs the separate Phase 2 API authorization changes before publication.
+The private sign-in form uses the public Cognito pool ID, public app client ID and HTTPS API base address from the three corresponding `REACT_APP_*` variables in `.env.example`. With local development mode off, protected routes open only after the API returns a workspace owner. The temporary-password flow handles any attributes Cognito requires. The current AWS API expects the original OAuth scope. The Phase 2 template accepts direct SRP sign-in tokens. Cloud publication and signed-in AWS acceptance remain pending.
 
 ## Verification
 

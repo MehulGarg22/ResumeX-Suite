@@ -6,9 +6,9 @@ from zipfile import ZipFile
 from docx import Document
 from fastapi.testclient import TestClient
 
-from ddg.importer import docx_text, mapped
-from ddg.main import SCOPE, app_for
-from ddg.storage import Memory, MemoryFiles
+from legacy_ddg.importer import docx_text, mapped
+from legacy_ddg.main import SCOPE, app_for
+from legacy_ddg.storage import Memory, MemoryFiles
 
 
 def sample_snapshot():

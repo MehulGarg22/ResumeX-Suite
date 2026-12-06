@@ -1,8 +1,8 @@
 # Architecture and API
 
-The React/Vite frontend is distributed through CloudFront using a private S3 REST origin and origin access control. Hash routes keep all page navigation in the application shell. Hashed JS, CSS, and font assets use long cache lifetimes. Runtime configuration and entry HTML have their own cache policies. The PDF is produced by React PDF, and PDF.js displays that Blob.
+The React/TypeScript CRA frontend is distributed through CloudFront using private S3 and origin access control. Hash routes keep navigation within the static shell. Hashed assets under static/ use long cache lifetimes. The HTML and PDF worker revalidate. REACT_APP variables supply public Cognito and API settings before the manual production build. React PDF produces each Blob and PDF.js displays its exact bytes.
 
-The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway. CloudFormation names each operation by its HTTP method and path. API Gateway verifies the Cognito access token against the active pool and client, then routes the request to the corresponding FastAPI handler. FastAPI checks the designated sign-in user's Cognito `sub`, token type, expiration, and access-token scope. DDG uses Cognito hosted sign-in with an authorization code and PKCE. An existing Cognito pool can authorize one user to open the same DDG workspace under its established storage identifier. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Gateway access logs record the matched route, request ID, status, and latency for seven days.
+API Gateway routes 40 explicit operations to nine Python 3.13 x86-64 domain Lambdas with separate roles and seven-day log groups. A shared layer contains Pydantic models, storage, file operations and bounded import logic. API Gateway verifies JWT issuer and client audience. Each handler checks token type, expiration, client_id and the authorized subject. The private sign-in form uses Cognito USER_SRP_AUTH, first-login password changes and session refresh. The sign-in subject maps to the stable workspace storage owner. DynamoDB stores records and private S3 stores original documents, PDFs and photos. Local development uses the same handlers through backend/local_server.py on IPv4 loopback port 8000. The old service under backend/tests/legacy_ddg serves as a test oracle.
 
 ## Records and consistency
 
@@ -17,7 +17,7 @@ The account-independent Python application runs in one x86-64 Python 3.13 Lambda
 | Same | `SETTINGS` | Appearance and library layout |
 | Same | `RESTORE#<file-record-key>` | Temporary restore upload registration |
 
-Records are limited to 320 KiB of UTF-8 JSON plus DynamoDB keys and numeric version. Queries use sort-key prefixes and opaque-to-the-UI continuation values. Save operations use conditional version checks. Save conflicts are visible, with the option to keep locally recovered content or reload the cloud draft. The browser separates sign-in sessions by Cognito domain and client. It keeps unsaved edits in workspace-scoped storage and clears those recovery keys on sign-out.
+Records are limited to 320 KiB of UTF-8 JSON plus DynamoDB keys and numeric version. Queries use sort-key prefixes and opaque-to-the-UI continuation values. Save operations use conditional version checks. Save conflicts are visible, with the option to keep locally recovered content or reload the cloud draft. The browser scopes Cognito sessionStorage by app client. It keeps unsaved edits in workspace-scoped storage and clears those recovery keys on sign-out.
 
 Presigned upload URLs expire after three minutes and use a unique key, signed size/type/SHA-256, and an enforced create-only write. Completion checks current size, checksum and file signature. Failed uploads can be retried with the same ID and bytes. Stored object paths derive from owner, record ID, and media type. Photos referenced by drafts and revisions are retained. Completed archived PDFs preserve their original bytes and have independently editable labels.
 
@@ -27,7 +27,7 @@ Backup restoration checks archive paths, record references, limits, IDs, and che
 
 ## API routes
 
-In AWS, use the base URL from the `DDGApiUrl` CloudFormation output. Every operation below requires the DDG owner's Cognito access token in the `Authorization: Bearer <token>` header. API Gateway handles browser preflight requests for the configured CloudFront origin. On Windows, the local backend exposes an interactive API explorer at `http://127.0.0.1:8000/docs` by default.
+In AWS, use the base URL from the `DDGApiUrl` CloudFormation output. Every operation below requires the DDG owner's Cognito access token in the `Authorization: Bearer <token>` header. API Gateway handles browser preflight requests for the configured CloudFront origin. The local router serves the same API at http://localhost:8000.
 
 ### Session
 
@@ -116,4 +116,4 @@ In AWS, use the base URL from the `DDGApiUrl` CloudFormation output. Every opera
 
 The backup collections are `resumes`, `revisions`, `exports`, `originals`, `assets`, and `presets`.
 
-List responses contain `items` and `cursor`. Errors include a brief message and may include validation paths. Production OpenAPI and development file routes are inactive.
+List responses contain `items` and `cursor`. Errors include a brief message and may include validation paths. File transport routes exist only in the local server.

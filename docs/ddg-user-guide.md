@@ -1,5 +1,7 @@
 # Resume workspace
 
+Use your administrator email and password on the private sign-in page. First login may request a new password. Local development at http://localhost:3000 opens the in-memory workspace directly.
+
 Create a blank resume or import a text PDF, DOCX, or pasted text. Review extracted fields and edit or reassign them before adding them to a resume. A scanned PDF requires text from another source. Use the library search, sort, and grid/list controls as your collection grows. Archiving moves a resume to the Archived tab.
 
 Use **Content** to enter contact information, experience, skills, education, and other sections. Each eye button changes the PDF visibility of its field. Drag handles and up/down buttons reorder sections, entries, and paragraphs or bullets. A formatted segment can include bold, italic, underlining, and an HTTP or HTTPS link. Uploaded photos appear after you choose a photo position in **Design**.

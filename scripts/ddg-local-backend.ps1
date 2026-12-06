@@ -12,6 +12,6 @@ try {
         & $python -m pip install -r requirements-dev.txt
         if ($LASTEXITCODE) { throw 'Installing Python dependencies failed.' }
     }
-    & $python -m uvicorn ddg.main:development_app --factory --host 127.0.0.1 --port $Port --no-access-log
+    & $python local_server.py --port $Port
     if ($LASTEXITCODE) { throw 'Local backend exited with an error.' }
 } finally { Pop-Location }
