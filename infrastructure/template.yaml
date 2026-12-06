@@ -13,6 +13,46 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '(|[0-9a-f-]{36})'
+    Description: DDG owner and existing workspace storage identifier
+  DDGExternalCognitoPoolId:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[a-z0-9-]+_[A-Za-z0-9]+)'
+    Description: Existing Cognito user pool ID, including its region
+  DDGExternalCognitoClientId:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[a-z0-9]+)'
+    Description: Public browser app client in the existing user pool
+  DDGExternalCognitoDomainPrefix:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)'
+    Description: AWS-managed hosted sign-in domain prefix of the existing user pool
+  DDGExternalCognitoOwnerSub:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[0-9a-f-]{36})'
+    Description: Existing Cognito user authorized to access the DDG workspace
+
+Conditions:
+  UseExternalCognito: !Not [!Equals [!Ref DDGExternalCognitoPoolId, '']]
+
+Rules:
+  ExternalCognitoConfiguration:
+    RuleCondition: !Or
+      - !Not [!Equals [!Ref DDGExternalCognitoPoolId, '']]
+      - !Not [!Equals [!Ref DDGExternalCognitoClientId, '']]
+      - !Not [!Equals [!Ref DDGExternalCognitoDomainPrefix, '']]
+      - !Not [!Equals [!Ref DDGExternalCognitoOwnerSub, '']]
+    Assertions:
+      - Assert: !And
+          - !Not [!Equals [!Ref DDGExternalCognitoPoolId, '']]
+          - !Not [!Equals [!Ref DDGExternalCognitoClientId, '']]
+          - !Not [!Equals [!Ref DDGExternalCognitoDomainPrefix, '']]
+          - !Not [!Equals [!Ref DDGExternalCognitoOwnerSub, '']]
+          - !Not [!Equals [!Ref DDGOwnerSub, '']]
+        AssertDescription: Provide all four external Cognito settings and the DDG workspace owner ID together.
 
 Resources:
   DDGFrontendBucket:
@@ -254,8 +294,14 @@ Resources:
           DDGJwt:
             IdentitySource: '$request.header.Authorization'
             JwtConfiguration:
-              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${DDGUserPool}'
-              audience: [!Ref DDGUserPoolClient]
+              issuer: !If
+                - UseExternalCognito
+                - !Sub
+                  - 'https://cognito-idp.${PoolRegion}.${AWS::URLSuffix}/${DDGExternalCognitoPoolId}'
+                  - PoolRegion: !Select [0, !Split ['_', !Ref DDGExternalCognitoPoolId]]
+                - !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${DDGUserPool}'
+              audience:
+                - !If [UseExternalCognito, !Ref DDGExternalCognitoClientId, !Ref DDGUserPoolClient]
             AuthorizationScopes: [ddg-api/resumes]
       Tags: {Project: 'Dynamic Document Generation DDG'}
 
@@ -315,6 +361,7 @@ Resources:
           DDG_TABLE: !Ref DDGTable
           DDG_BUCKET: !Ref DDGDataBucket
           DDG_OWNER_SUB: !Ref DDGOwnerSub
+          DDG_AUTH_OWNER_SUB: !If [UseExternalCognito, !Ref DDGExternalCognitoOwnerSub, !Ref DDGOwnerSub]
           DDG_ORIGIN: !Sub 'https://${DDGDistribution.DomainName}'
       Events:
         # Session
@@ -467,6 +514,12 @@ Outputs:
   DDGFrontendBucket: {Value: !Ref DDGFrontendBucket}
   DDGDistributionId: {Value: !Ref DDGDistribution}
   DDGApiUrl: {Value: !Sub 'https://${DDGApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'}
-  DDGCognitoDomain: {Value: !Sub 'https://${DDGUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'}
-  DDGUserPoolId: {Value: !Ref DDGUserPool}
-  DDGClientId: {Value: !Ref DDGUserPoolClient}
+  DDGCognitoDomain:
+    Value: !If
+      - UseExternalCognito
+      - !Sub
+        - 'https://${DDGExternalCognitoDomainPrefix}.auth.${PoolRegion}.amazoncognito.com'
+        - PoolRegion: !Select [0, !Split ['_', !Ref DDGExternalCognitoPoolId]]
+      - !Sub 'https://${DDGUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'
+  DDGUserPoolId: {Value: !If [UseExternalCognito, !Ref DDGExternalCognitoPoolId, !Ref DDGUserPool]}
+  DDGClientId: {Value: !If [UseExternalCognito, !Ref DDGExternalCognitoClientId, !Ref DDGUserPoolClient]}

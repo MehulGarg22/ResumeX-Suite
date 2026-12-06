@@ -10,6 +10,7 @@
 | AWS originals and versions | CloudFormation updated the Lambda, API, and role in the existing Free account stack without replacing any resource. AWS read-back verified the migrated draft, revision, archived PDF metadata, and original metadata in DynamoDB. Both S3 PDFs matched their local SHA-256 checksums. The deployed original-file endpoint rejected unauthenticated access. |
 | AWS API routes | All 40 production FastAPI method/path pairs match the SAM transform and the live API Gateway routes. CloudFormation updated the API and its Lambda invocation permissions in place. Live JWT enforcement, browser preflight, unregistered-route rejection and Lambda startup passed. Seven backend and six Chrome regression tests passed. |
 | AWS website | The production frontend was uploaded to private S3 and published over CloudFront HTTPS. Chrome loaded the static app, runtime configuration, PDF worker, and attribution, then reached the hosted Cognito password form. Direct anonymous access to the S3 origin returned HTTP 403. |
+| Existing Cognito sign-in | DDG’s live OAuth redirect opens the supplied `us-east-1` app client's email-first login. API Gateway uses that pool and client, and Lambda maps its verified owner to the existing S3 and DynamoDB workspace. The original app client settings were preserved. Backend regression tests verified that the new identity can read an existing resume and the previous identity is rejected. |
 | Resume editor | TypeScript and five Vitest tests passed. Six Chrome tests passed, including blank Compact Professional creation, mobile layout, offline recovery, save conflicts, axe WCAG-tagged scans, and keyboard dialog navigation. |
 | Records and imports | Seven backend tests passed, covering conflicts, variant and revision isolation, exact file bytes, replay, authorization, backup collision handling, DOCX review, and byte-for-byte PDF and DOCX original restoration. Chrome verified that importing a rendered DDG PDF retains its exact source in Original files. |
 | Dependencies | npm audit and Python advisory checks reported no known vulnerabilities for the pinned dependency sets. Bundled notice and license inventory generated from the lockfiles and vendored fonts. |
@@ -21,7 +22,7 @@ Verified Node.js 22.14.0, npm 10.9.2, Git 2.40.1, AWS CLI 2.34.48 and SAM CLI 1.
 
 ## Acceptance still pending
 
-- Complete first sign-in as the DDG owner and run signed-in AWS acceptance, including the Lambda document-import worker.
+- Sign in with the linked DDG owner account and run signed-in AWS acceptance, including the Lambda document-import worker.
 - Finish the full field/control matrix and assess accessibility beyond the automated dashboard/editor and keyboard-dialog checks. Verify live-account persistence, restore and redeployment acceptance.
 - Keep a verified copy of the portable archive in a second independent owner-controlled location. A live second-account exercise requires its own approval.
 - The pinned Starlette test client emits one deprecation warning about its test-only HTTP client. It does not affect the Lambda dependency set.

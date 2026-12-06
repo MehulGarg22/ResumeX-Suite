@@ -2,13 +2,13 @@
 
 The React/Vite frontend is distributed through CloudFront using a private S3 REST origin and origin access control. Hash routes keep all page navigation in the application shell. Hashed JS, CSS, and font assets use long cache lifetimes. Runtime configuration and entry HTML have their own cache policies. The PDF is produced by React PDF, and PDF.js displays that Blob.
 
-The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway. CloudFormation names each operation by its HTTP method and path. API Gateway verifies the Cognito access token and routes the request to the corresponding FastAPI handler. FastAPI checks the designated owner sub, token type, expiration, and access-token scope. Deployment uses Cognito Lite classic hosted UI with code and PKCE. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Gateway access logs record the matched route, request ID, status, and latency for seven days.
+The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway. CloudFormation names each operation by its HTTP method and path. API Gateway verifies the Cognito access token against the active pool and client, then routes the request to the corresponding FastAPI handler. FastAPI checks the designated sign-in user's Cognito `sub`, token type, expiration, and access-token scope. DDG uses Cognito hosted sign-in with an authorization code and PKCE. An existing Cognito pool can authorize one user to open the same DDG workspace under its established storage identifier. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Gateway access logs record the matched route, request ID, status, and latency for seven days.
 
 ## Records and consistency
 
 | Partition key | Sort key | Record |
 | --- | --- | --- |
-| `USER#<cognito-sub>` | `RESUME#<id>` | Editable draft including master reference and concurrency version |
+| `USER#<workspace-owner-sub>` | `RESUME#<id>` | Editable draft including master reference and concurrency version |
 | Same | `REVISION#<resume>#<id>` | Immutable schema, template, renderer, content, and design snapshot |
 | Same | `EXPORT#<resume>#<id>` | Filename, label, PDF size, page count, SHA-256, revision ID, upload status |
 | Same | `ORIGINAL#<resume>#<id>` | Original filename, media type, size, SHA-256 and upload status |
@@ -17,7 +17,7 @@ The account-independent Python application runs in one x86-64 Python 3.13 Lambda
 | Same | `SETTINGS` | Appearance and library layout |
 | Same | `RESTORE#<file-record-key>` | Temporary restore upload registration |
 
-Records are limited to 320 KiB of UTF-8 JSON plus DynamoDB keys and numeric version. Queries use sort-key prefixes and opaque-to-the-UI continuation values. Save operations use conditional version checks. Save conflicts are visible, with the option to keep locally recovered content or reload the cloud draft. The browser keeps unsaved edits in owner-scoped storage and clears those recovery keys on sign-out.
+Records are limited to 320 KiB of UTF-8 JSON plus DynamoDB keys and numeric version. Queries use sort-key prefixes and opaque-to-the-UI continuation values. Save operations use conditional version checks. Save conflicts are visible, with the option to keep locally recovered content or reload the cloud draft. The browser separates sign-in sessions by Cognito domain and client. It keeps unsaved edits in workspace-scoped storage and clears those recovery keys on sign-out.
 
 Presigned upload URLs expire after three minutes and use a unique key, signed size/type/SHA-256, and an enforced create-only write. Completion checks current size, checksum and file signature. Failed uploads can be retried with the same ID and bytes. Stored object paths derive from owner, record ID, and media type. Photos referenced by drafts and revisions are retained. Completed archived PDFs preserve their original bytes and have independently editable labels.
 

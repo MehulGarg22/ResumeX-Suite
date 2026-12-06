@@ -82,11 +82,11 @@ def test_production_authorizer_rejects_missing_wrong_owner_and_id_token():
         "exp": str(int((datetime.now(timezone.utc) + timedelta(minutes=5)).timestamp())),
     }
 
-    def claims_asgi(claims):
+    def claims_asgi(claims, application=app):
         async def authorize(scope, receive, send):
             if scope["type"] == "http":
                 scope["aws.event"] = {"requestContext": {"authorizer": {"jwt": {"claims": claims}}}}
-            await app(scope, receive, send)
+            await application(scope, receive, send)
         return authorize
 
     assert TestClient(app).get("/api/resumes").status_code == 401
@@ -97,6 +97,15 @@ def test_production_authorizer_rejects_missing_wrong_owner_and_id_token():
     assert TestClient(claims_asgi({**valid, "token_use": "id"})).get("/api/resumes").status_code == 401
     assert TestClient(claims_asgi({**valid, "exp": "1"})).get("/api/resumes").status_code == 401
     assert TestClient(claims_asgi(valid)).get("/api/resumes").status_code == 200
+    repo = Memory()
+    files = MemoryFiles()
+    workspace = TestClient(app_for(development=True, repo=repo, files=files, owner="owner"))
+    assert workspace.post("/api/resumes", json={"id": "saved", **draft()}).status_code == 201
+    external_app = app_for(repo=repo, files=files, owner="owner", auth_owner="existing-cognito-sub")
+    assert TestClient(claims_asgi(valid, external_app)).get("/api/resumes/saved").status_code == 403
+    external = TestClient(claims_asgi({**valid, "sub": "existing-cognito-sub"}, external_app))
+    assert external.get("/api/session").json() == {"owner": "owner"}
+    assert external.get("/api/resumes/saved").status_code == 200
     assert TestClient(app).get("/docs").status_code == 404
     preflight = TestClient(app).options("/api/resumes", headers={"Origin": "https://example.test", "Access-Control-Request-Method": "PUT"})
     assert preflight.status_code == 200 and preflight.headers["access-control-allow-origin"] == "https://example.test"

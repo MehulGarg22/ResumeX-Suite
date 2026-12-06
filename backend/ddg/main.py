@@ -90,10 +90,11 @@ def filename(value, extension=".pdf"):
     return (value or "resume") + extension
 
 
-def app_for(development=False, repo=None, files=None, origins=None, owner=None):
+def app_for(development=False, repo=None, files=None, origins=None, owner=None, auth_owner=None):
     repo = repo if repo is not None else (Memory() if development else Dynamo(os.environ["DDG_TABLE"]))
     files = files if files is not None else (MemoryFiles() if development else S3Files(os.environ["DDG_BUCKET"]))
     owner = ("ddg-development" if development else os.getenv("DDG_OWNER_SUB", "")) if owner is None else owner
+    auth_owner = owner if auth_owner is None else auth_owner
     app = FastAPI(
         title="Dynamic Document Generation (DDG)", version="1",
         docs_url="/docs" if development else None, redoc_url=None,
@@ -149,7 +150,10 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
             valid_session = False
         if not valid_session or claims.get("token_use") != "access":
             raise HTTPException(401, "Sign in to open your resumes.")
-        if not owner or not isinstance(sub, str) or not compare_digest(owner, sub) or SCOPE not in claims.get("scope", "").split():
+        if (
+            not owner or not auth_owner or not isinstance(sub, str) or not compare_digest(auth_owner, sub)
+            or SCOPE not in claims.get("scope", "").split()
+        ):
             raise HTTPException(403, "This application is private.")
         return owner
 
@@ -651,4 +655,4 @@ def handler(event, context):
 @lru_cache(maxsize=1)
 def production_handler():
     origins = [origin for origin in os.getenv("DDG_ORIGIN", "").split(",") if origin]
-    return Mangum(app_for(origins=origins), lifespan="off")
+    return Mangum(app_for(origins=origins, auth_owner=os.getenv("DDG_AUTH_OWNER_SUB")), lifespan="off")

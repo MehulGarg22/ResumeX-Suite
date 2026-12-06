@@ -2,30 +2,31 @@ import { docxMime, id, type Asset, type Export, type Original } from './model';
 
 type Runtime = { api: string; cognito: string; client: string };
 type Tokens = { access_token: string; refresh_token?: string; expires_in: number; expiresAt?: number };
-const tokenKey = 'ddg:session';
 let runtime: Runtime | null = null;
 let tokens: Tokens | null = null;
 let refreshing: Promise<Tokens> | undefined;
 export const development = import.meta.env.DEV && import.meta.env.VITE_DDG_DEVELOPMENT === 'true';
 const root = () => window.location.origin + '/';
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const authKey = (config: Runtime, purpose: 'session' | 'verifier' | 'state') => `ddg:${purpose}:${config.cognito}:${config.client}`;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
-function retain(next: Tokens) {
+function retain(next: Tokens, config: Runtime) {
   tokens = { ...next, refresh_token: next.refresh_token ?? tokens?.refresh_token, expiresAt: Date.now() + next.expires_in * 1000 };
-  sessionStorage.setItem(tokenKey, JSON.stringify(tokens));
+  sessionStorage.setItem(authKey(config, 'session'), JSON.stringify(tokens));
   return tokens;
 }
 async function tokenRequest(parameters: Record<string, string>) {
-  if (!runtime) throw new Error('Sign-in configuration is unavailable.');
-  const response = await fetch(runtime.cognito + '/oauth2/token', {
+  const config = runtime;
+  if (!config) throw new Error('Sign-in configuration is unavailable.');
+  const response = await fetch(config.cognito + '/oauth2/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ ...parameters, client_id: runtime.client }),
+    body: new URLSearchParams({ ...parameters, client_id: config.client }),
   });
   if (!response.ok) throw new ApiError(401, 'Your session expired. Sign in again.');
-  return retain(await response.json() as Tokens);
+  return retain(await response.json() as Tokens, config);
 }
 export async function initializeAuth() {
   if (development) return true;
@@ -36,15 +37,17 @@ export async function initializeAuth() {
     throw new Error('The DDG runtime configuration is invalid.');
   }
   runtime = candidate;
-  try { tokens = JSON.parse(sessionStorage.getItem(tokenKey) ?? 'null') as Tokens | null; }
+  try { tokens = JSON.parse(sessionStorage.getItem(authKey(candidate, 'session')) ?? 'null') as Tokens | null; }
   catch { tokens = null; }
   const query = new URLSearchParams(location.search);
   if (query.has('error') || query.has('code')) {
     history.replaceState(null, '', root() + location.hash);
-    const verifier = sessionStorage.getItem('ddg:verifier');
-    const state = sessionStorage.getItem('ddg:state');
-    sessionStorage.removeItem('ddg:verifier');
-    sessionStorage.removeItem('ddg:state');
+    const verifierKey = authKey(candidate, 'verifier');
+    const stateKey = authKey(candidate, 'state');
+    const verifier = sessionStorage.getItem(verifierKey);
+    const state = sessionStorage.getItem(stateKey);
+    sessionStorage.removeItem(verifierKey);
+    sessionStorage.removeItem(stateKey);
     if (!verifier || !state || state !== query.get('state') || !query.get('code')) throw new Error('Sign-in could not be verified. Start sign-in again.');
     await tokenRequest({ grant_type: 'authorization_code', code: query.get('code')!, redirect_uri: root(), code_verifier: verifier });
   }
@@ -55,8 +58,8 @@ export async function signIn() {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
   const state = base64url(crypto.getRandomValues(new Uint8Array(24)));
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  sessionStorage.setItem('ddg:verifier', verifier);
-  sessionStorage.setItem('ddg:state', state);
+  sessionStorage.setItem(authKey(runtime, 'verifier'), verifier);
+  sessionStorage.setItem(authKey(runtime, 'state'), state);
   const query = new URLSearchParams({
     client_id: runtime.client, response_type: 'code', scope: 'openid ddg-api/resumes',
     redirect_uri: root(), state, code_challenge: challenge, code_challenge_method: 'S256',
@@ -67,8 +70,8 @@ export async function signOut(owner: string) {
   Object.keys(localStorage).filter(key => key.startsWith('ddg:draft:' + owner + ':')).forEach(key => localStorage.removeItem(key));
   const token = tokens?.refresh_token;
   tokens = null;
-  sessionStorage.removeItem(tokenKey);
   if (runtime) {
+    sessionStorage.removeItem(authKey(runtime, 'session'));
     if (token) await fetch(runtime.cognito + '/oauth2/revoke', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: runtime.client, token }),
