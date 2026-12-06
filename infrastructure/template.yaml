@@ -292,7 +292,10 @@ Resources:
                     dynamodb:LeadingKeys: [!Sub 'USER#${DDGOwnerSub}']
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
-                Resource: !Sub '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/*'
+                Resource:
+                  - !Sub '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/assets/*'
+                  - !Sub '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*'
+                  - !Sub '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*'
       Tags: [{Key: Project, Value: Dynamic Document Generation DDG}]
 
   DDGFunction:
@@ -314,6 +317,7 @@ Resources:
           DDG_OWNER_SUB: !Ref DDGOwnerSub
           DDG_ORIGIN: !Sub 'https://${DDGDistribution.DomainName}'
       Events:
+        # The JWT-protected proxy includes revisions, exports and originals.
         DDGProxy:
           Type: HttpApi
           Properties:
@@ -330,6 +334,12 @@ Resources:
       Tags: {Project: 'Dynamic Document Generation DDG'}
 
 Outputs:
+  DDGDataBucket:
+    Description: Private storage for original documents, exported PDFs, and photos
+    Value: !Ref DDGDataBucket
+  DDGResumeTable:
+    Description: Owner-scoped drafts, revisions, and file metadata
+    Value: !Ref DDGTable
   DDGFrontendUrl: {Value: !Sub 'https://${DDGDistribution.DomainName}'}
   DDGFrontendBucket: {Value: !Ref DDGFrontendBucket}
   DDGDistributionId: {Value: !Ref DDGDistribution}

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .importer import MAX_IMPORT, MAX_TEXT, file_review, mapped
 from .models import (
     Asset, Backup, Download, Draft, Export, ExportRequest, FileInfo, Id, Page, Pending, Preset, PresetRequest,
-    Resume, Revision, RevisionRequest, Settings, Short, Update, serialize,
+    Original, OriginalRequest, Resume, Revision, RevisionRequest, Settings, Short, Update, serialize,
 )
 from .storage import Conflict, Dynamo, Memory, MemoryFiles, MissingFile, S3Files, TooLarge, iterate, now
 
@@ -51,6 +51,7 @@ class Paste(BaseModel):
 
 class RestoreFile(FileInfo):
     resumeId: Id | None = None
+    kind: Literal["original"] | None = None
 
 
 class RestorePlan(BaseModel):
@@ -59,7 +60,18 @@ class RestorePlan(BaseModel):
     confirmed: bool
 
 
+def file_record_key(record):
+    if record.get("kind") == "original":
+        return f"ORIGINAL#{record['resumeId']}#{record['id']}"
+    if record.get("resumeId"):
+        return f"EXPORT#{record['resumeId']}#{record['id']}"
+    return f"ASSET#{record['id']}"
+
+
 def relative_file_key(record):
+    if record.get("kind") == "original":
+        extension = "pdf" if record["mime"] == "application/pdf" else "docx"
+        return f"originals/{record['resumeId']}/{record['id']}.{extension}"
     if record.get("resumeId"):
         return f"exports/{record['resumeId']}/{record['id']}.pdf"
     extension = "png" if record["mime"] == "image/png" else "jpg"
@@ -70,12 +82,12 @@ def file_key(owner, record):
     return f"users/{owner}/{relative_file_key(record)}"
 
 
-def filename(value):
+def filename(value, extension=".pdf"):
     value = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "-", value).strip(" .")
-    value = re.sub(r"(?i)\.pdf$", "", value).strip(" .")[:120]
+    value = re.sub(re.escape(extension) + r"$", "", value, flags=re.IGNORECASE).strip(" .")[:120]
     if re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", value):
         value = "_" + value
-    return (value or "resume") + ".pdf"
+    return (value or "resume") + extension
 
 
 def app_for(development=False, repo=None, files=None, origins=None, owner=None):
@@ -235,11 +247,12 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
         if any(item["masterId"] == resume_id for item in iterate(repo, user, "RESUME#")):
             raise Conflict("Delete associated variants before deleting their master resume.")
         exports = list(iterate(repo, user, f"EXPORT#{resume_id}#"))
+        originals = list(iterate(repo, user, f"ORIGINAL#{resume_id}#"))
         revisions = list(iterate(repo, user, f"REVISION#{resume_id}#"))
-        if (exports or revisions) and not cascade:
-            raise Conflict("Confirm deletion of this resume's saved revisions and PDFs.")
-        for item in exports:
-            remove_export(user, f"EXPORT#{resume_id}#{item['id']}", item)
+        if (exports or revisions or originals) and not cascade:
+            raise Conflict("Confirm deletion of this resume's saved revisions, PDFs, and original files.")
+        for item in [*exports, *originals]:
+            remove_file(user, file_record_key(item), item)
         for item in revisions:
             repo.delete(user, f"REVISION#{resume_id}#{item['id']}", item)
         repo.delete(user, key, record)
@@ -277,9 +290,12 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
     def pending(user, key, data):
         current = repo.get(user, key)
         if current is None:
-            current = repo.put(user, key, {
-                **data, "storageKey": relative_file_key(data), "status": "pending", "createdAt": now(),
-            }, create=True)
+            try:
+                current = repo.put(user, key, {
+                    **data, "storageKey": relative_file_key(data), "status": "pending", "createdAt": now(),
+                }, create=True)
+            except Conflict:
+                current = get(user, key)
         if current.get("_deleting"):
             raise Conflict("The saved file is being deleted.")
         if any(current[field] != val for field, val in data.items()):
@@ -298,7 +314,7 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
             return repo.put(user, key, {**current, "status": "complete"}, prior=current)
         except Conflict:
             updated = get(user, key)
-            if updated["status"] == "complete":
+            if updated["status"] == "complete" and not updated.get("_deleting"):
                 return updated
             raise
 
@@ -336,7 +352,7 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
             raise Conflict("The saved file is being deleted.")
         return repo.put(user, key, {**existing, "label": body.label}, prior=existing)
 
-    def remove_export(user, key, existing):
+    def remove_file(user, key, existing):
         if not existing.get("_deleting"):
             existing = repo.put(user, key, {**existing, "_deleting": True}, prior=existing)
         files.delete(file_key(user, existing))
@@ -351,7 +367,42 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
         key = f"EXPORT#{resume_id}#{export_id}"
         existing = repo.get(user, key)
         if existing:
-            remove_export(user, key, existing)
+            remove_file(user, key, existing)
+        return Response(status_code=204)
+
+    @app.get("/api/resumes/{resume_id}/originals", response_model=Page[Original])
+    def originals(resume_id: Id, user: User, cursor: str | None = None):
+        get(user, f"RESUME#{resume_id}")
+        return listing(user, f"ORIGINAL#{resume_id}#", cursor)
+
+    @app.post("/api/resumes/{resume_id}/originals", response_model=Pending[Original])
+    def create_original(resume_id: Id, body: OriginalRequest, user: User):
+        get(user, f"RESUME#{resume_id}")
+        extension = ".pdf" if body.mime == "application/pdf" else ".docx"
+        return pending(user, f"ORIGINAL#{resume_id}#{body.id}", {
+            **serialize(body), "kind": "original", "resumeId": resume_id,
+            "filename": filename(body.filename, extension),
+        })
+
+    @app.post("/api/resumes/{resume_id}/originals/{original_id}/complete", response_model=Original)
+    def complete_original(resume_id: Id, original_id: Id, user: User):
+        get(user, f"RESUME#{resume_id}")
+        return complete(user, f"ORIGINAL#{resume_id}#{original_id}")
+
+    @app.get("/api/resumes/{resume_id}/originals/{original_id}/download", response_model=Download)
+    def original_download(resume_id: Id, original_id: Id, user: User):
+        get(user, f"RESUME#{resume_id}")
+        key = f"ORIGINAL#{resume_id}#{original_id}"
+        return download(user, key, get(user, key)["filename"])
+
+    @app.delete("/api/resumes/{resume_id}/originals/{original_id}", status_code=204)
+    def delete_original(resume_id: Id, original_id: Id, user: User):
+        key = f"ORIGINAL#{resume_id}#{original_id}"
+        existing = repo.get(user, key)
+        if existing:
+            if existing["status"] != "complete":
+                raise Conflict("Finish uploading the original before deleting it.")
+            remove_file(user, key, existing)
         return Response(status_code=204)
 
     @app.get("/api/assets", response_model=Page[Asset])
@@ -424,16 +475,23 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
         return {"version": 1, "createdAt": now(), "settings": settings(user)}
 
     @app.get("/api/backup/{collection}")
-    def backup_page(collection: Literal["resumes", "revisions", "exports", "assets", "presets"], user: User, cursor: str | None = None):
-        prefix = {"resumes": "RESUME#", "revisions": "REVISION#", "exports": "EXPORT#", "assets": "ASSET#", "presets": "PRESET#"}[collection]
+    def backup_page(collection: Literal["resumes", "revisions", "exports", "originals", "assets", "presets"], user: User, cursor: str | None = None):
+        prefix = {"resumes": "RESUME#", "revisions": "REVISION#", "exports": "EXPORT#", "originals": "ORIGINAL#",
+                  "assets": "ASSET#", "presets": "PRESET#"}[collection]
         return listing(user, prefix, cursor)
 
     @app.post("/api/backup/stage")
     def stage_file(body: RestoreFile, user: User):
         data = body.model_dump(exclude_none=True)
-        if bool(body.resumeId) != (body.mime == "application/pdf") or (not body.resumeId and body.size > MAX_IMPORT):
+        if body.kind == "original":
+            valid = body.resumeId and body.mime not in {"image/png", "image/jpeg"} and body.size <= MAX_IMPORT
+        elif body.resumeId:
+            valid = body.mime == "application/pdf"
+        else:
+            valid = body.mime in {"image/png", "image/jpeg"} and body.size <= MAX_IMPORT
+        if not valid:
             raise HTTPException(422, "Invalid backup file metadata.")
-        key = f"EXPORT#{body.resumeId}#{body.id}" if body.resumeId else f"ASSET#{body.id}"
+        key = file_record_key(data)
         existing = repo.get(user, key)
         if existing and (existing["checksum"], existing["size"], existing["mime"]) != (body.checksum, body.size, body.mime):
             raise Conflict("Backup file ID collides with a different stored file.")
@@ -456,7 +514,7 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
         backup = body.backup
         lists = [
             ("RESUME#", backup.resumes), ("REVISION#", backup.revisions), ("EXPORT#", backup.exports),
-            ("ASSET#", backup.assets), ("PRESET#", backup.presets),
+            ("ORIGINAL#", backup.originals), ("ASSET#", backup.assets), ("PRESET#", backup.presets),
         ]
         if sum(len(rows) for _, rows in lists) > 85:
             raise HTTPException(413, "Restore supports up to 85 records per archive.")
@@ -473,18 +531,21 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
             (record.resumeId, record.revisionId) not in revision_ids for record in backup.exports
         ):
             raise HTTPException(422, "Archive contains a missing resume or revision reference.")
+        if any(record.resumeId not in resume_ids for record in backup.originals):
+            raise HTTPException(422, "Archive contains an original without its resume.")
         seen = set()
         writes = []
         stages = []
         for prefix, rows in lists:
             for row in rows:
                 data = serialize(row)
-                key = (prefix + data["resumeId"] + "#" if prefix in {"EXPORT#", "REVISION#"} else prefix) + row.id
+                is_file = prefix in {"EXPORT#", "ORIGINAL#", "ASSET#"}
+                key = file_record_key(data) if is_file else prefix + (data["resumeId"] + "#" if prefix == "REVISION#" else "") + row.id
                 if key in seen:
                     raise HTTPException(422, "Archive contains duplicate identifiers.")
                 seen.add(key)
                 current = repo.get(user, key)
-                if prefix in {"EXPORT#", "ASSET#"}:
+                if is_file:
                     data["storageKey"] = relative_file_key(data)
                     if current and current.get("_deleting"):
                         raise Conflict("A matching file is being deleted. Finish deleting it before restoring.")
@@ -519,15 +580,15 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
     def clean_pending(user: User):
         cutoff = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
         removed = 0
-        for prefix in ("ASSET#", "EXPORT#", "RESTORE#"):
+        for prefix in ("ASSET#", "EXPORT#", "ORIGINAL#", "RESTORE#"):
             for record in iterate(repo, user, prefix):
-                if record.get("_deleting") and prefix == "EXPORT#":
-                    remove_export(user, f"EXPORT#{record['resumeId']}#{record['id']}", record)
+                if record.get("_deleting") and prefix in {"EXPORT#", "ORIGINAL#"}:
+                    remove_file(user, file_record_key(record), record)
                     removed += 1
                     continue
                 if record.get("status") == "complete" or record["createdAt"] >= cutoff:
                     continue
-                base = f"EXPORT#{record['resumeId']}#{record['id']}" if record.get("resumeId") else f"ASSET#{record['id']}"
+                base = file_record_key(record)
                 key = f"RESTORE#{base}" if prefix == "RESTORE#" else base
                 try:
                     repo.delete(user, key, record)
@@ -545,6 +606,8 @@ def app_for(development=False, repo=None, files=None, origins=None, owner=None):
             parts = path.split("/")
             if len(parts) == 5 and parts[2] == "exports":
                 key = f"EXPORT#{parts[3]}#{parts[4].removesuffix('.pdf')}"
+            elif len(parts) == 5 and parts[2] == "originals":
+                key = f"ORIGINAL#{parts[3]}#{parts[4].rsplit('.', 1)[0]}"
             elif len(parts) == 4 and parts[2] == "assets":
                 key = "ASSET#" + parts[3].rsplit(".", 1)[0]
             else:

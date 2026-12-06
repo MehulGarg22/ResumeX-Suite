@@ -2,7 +2,7 @@
 
 The React/Vite frontend is distributed through CloudFront using a private S3 REST origin and origin access control. Hash routes keep all page navigation in the application shell. Hashed JS, CSS, and font assets use long cache lifetimes. Runtime configuration and entry HTML have their own cache policies. The PDF is produced by React PDF, and PDF.js displays that Blob.
 
-The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway HTTP API. JWT claims come from the API Gateway authorizer. The API checks the designated owner sub, token type, expiration, and access-token scope. Deployment uses Cognito Lite classic hosted UI with code and PKCE. DynamoDB is the persistent record store. S3 stores exact PDFs and uploaded photos. Logs retain request ID, status, and latency for seven days.
+The account-independent Python application runs in one x86-64 Python 3.13 Lambda behind API Gateway HTTP API. JWT claims come from the API Gateway authorizer. The API checks the designated owner sub, token type, expiration, and access-token scope. Deployment uses Cognito Lite classic hosted UI with code and PKCE. DynamoDB is the persistent record store. Private S3 stores exact exported PDFs, original PDF or DOCX files, and uploaded photos. Logs retain request ID, status, and latency for seven days.
 
 ## Records and consistency
 
@@ -11,6 +11,7 @@ The account-independent Python application runs in one x86-64 Python 3.13 Lambda
 | `USER#<cognito-sub>` | `RESUME#<id>` | Editable draft including master reference and concurrency version |
 | Same | `REVISION#<resume>#<id>` | Immutable schema, template, renderer, content, and design snapshot |
 | Same | `EXPORT#<resume>#<id>` | Filename, label, PDF size, page count, SHA-256, revision ID, upload status |
+| Same | `ORIGINAL#<resume>#<id>` | Original filename, media type, size, SHA-256 and upload status |
 | Same | `ASSET#<id>` | Immutable photo ID, hash, media type, size, status |
 | Same | `PRESET#<id>` | Named design and template |
 | Same | `SETTINGS` | Appearance and library layout |
@@ -32,6 +33,7 @@ Backup restoration checks archive paths, record references, limits, IDs, and che
 | Drafts | `GET/POST /api/resumes`, `GET/PUT/DELETE /api/resumes/{id}`, `POST …/duplicate`, `POST …/copy-sections` |
 | Revisions | `GET/POST …/revisions`, `GET …/revisions/{id}`, `POST …/revisions/{id}/restore` |
 | Exact PDFs | `GET/POST …/exports`, `PATCH/DELETE …/exports/{id}`, `POST …/complete`, `GET …/download` |
+| Originals | `GET/POST /api/resumes/{id}/originals`, `DELETE …/originals/{id}`, `POST …/complete`, `GET …/download` |
 | Photos | `GET/POST /api/assets`, `POST …/{id}/complete`, `GET …/{id}/download`, `DELETE …/{id}` for pending uploads |
 | Presets | `GET/POST /api/presets`, `DELETE /api/presets/{id}` |
 | Import | `POST /api/import/text`, `POST /api/import/file` |

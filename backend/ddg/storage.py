@@ -167,7 +167,10 @@ def checksum64(hex_value):
 
 
 def verify_magic(mime, prefix):
-    signatures = {"application/pdf": b"%PDF-", "image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+    signatures = {
+        "application/pdf": b"%PDF-", "image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": b"PK\x03\x04",
+    }
     if not prefix.startswith(signatures[mime]):
         raise MissingFile("The uploaded file does not match its declared format.")
 

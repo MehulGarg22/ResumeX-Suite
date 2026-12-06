@@ -1,4 +1,4 @@
-import { id, type Asset, type Export } from './model';
+import { docxMime, id, type Asset, type Export, type Original } from './model';
 
 type Runtime = { api: string; cognito: string; client: string };
 type Tokens = { access_token: string; refresh_token?: string; expires_in: number; expiresAt?: number };
@@ -151,4 +151,17 @@ export async function uploadExport(resumeId: string, info: Omit<Export, 'status'
   const { upload } = await api<{ upload: Upload }>(path, 'POST', info);
   await sendFile(upload, blob);
   return api<Export>(path + '/' + info.id + '/complete', 'POST');
+}
+export async function uploadOriginal(resumeId: string, file: File, originalId = id()) {
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (!file.size || file.size > 2 * 1024 * 1024 || (extension !== 'pdf' && extension !== 'docx')) {
+    throw new Error('Choose a PDF or DOCX original up to 2 MiB.');
+  }
+  const mime = extension === 'pdf' ? 'application/pdf' : docxMime;
+  const path = '/resumes/' + resumeId + '/originals';
+  const { upload } = await api<{ upload: Upload }>(path, 'POST', {
+    id: originalId, filename: file.name.slice(0, 300), size: file.size, mime, checksum: await sha256(file),
+  });
+  await sendFile(upload, file);
+  return api<Original>(path + '/' + originalId + '/complete', 'POST');
 }

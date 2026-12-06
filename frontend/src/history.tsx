@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Download, FileClock } from 'lucide-react';
-import { all, api, downloadBlob, errorText, fileDownload, pdfName, sha256, uploadExport } from './api';
-import { id, type Export, type Resume, type Revision, type Snapshot } from './model';
+import { all, api, downloadBlob, errorText, fileDownload, pdfName, sha256, uploadExport, uploadOriginal } from './api';
+import { id, type Export, type Original, type Resume, type Revision, type Snapshot } from './model';
 import { PdfViewer, type Capture } from './preview';
 import { Dialog, TextField, Toggle } from './ui';
 
@@ -94,32 +94,43 @@ function snapshotChanges(before: unknown, after: unknown, prefix = ''): { path: 
 const inspect = (value: unknown) => typeof value === 'string' ? value : value === undefined ? '—' : JSON.stringify(value, null, 2);
 export function HistoryDialog({ resume, current, close, restore, branch, initialTab = 'exports' }: {
   resume: Resume; current: Snapshot; close: () => void; restore: (revision: Revision) => Promise<void> | void;
-  branch: (revision: Revision) => Promise<void> | void; initialTab?: 'exports' | 'revisions';
+  branch: (revision: Revision) => Promise<void> | void; initialTab?: 'exports' | 'revisions' | 'originals';
 }) {
   const [tab, setTab] = useState(initialTab);
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [exports, setExports] = useState<Export[]>([]);
+  const [originals, setOriginals] = useState<Original[]>([]);
+  const [source, setSource] = useState<{ file: File; id: string }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [compare, setCompare] = useState<Revision>();
   const [pdf, setPdf] = useState<Blob>();
   const [rename, setRename] = useState<{ id: string; text: string }>();
   const root = '/resumes/' + resume.id;
+  const originalPath = root + '/originals';
+  const loadOriginals = async () => {
+    const records = await all<Original>(originalPath);
+    setOriginals(records.filter(item => item.status === 'complete').sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  };
   const load = async () => {
     const [revs, files] = await Promise.all([all<Revision>(root + '/revisions'), all<Export>(root + '/exports')]);
     setRevisions(revs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     setExports(files.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   };
   useEffect(() => { void load().catch(error => setError(errorText(error))); }, [resume.id]);
+  useEffect(() => {
+    if (tab === 'originals') void loadOriginals().catch(error => setError(errorText(error)));
+  }, [tab, resume.id]);
   const work = async (task: () => Promise<unknown> | unknown) => {
     setBusy(true); setError('');
     try { await task(); } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
   const openPdf = (file: Export) => fileDownload(root + '/exports/' + file.id + '/download');
   return <Dialog title={resume.name + ' history'} close={close} wide>
-    <div className="tabs">
+    <div className="tabs wrap">
       <button aria-pressed={tab === 'exports'} onClick={() => { setTab('exports'); setCompare(undefined); setPdf(undefined); }}>Saved PDFs</button>
       <button aria-pressed={tab === 'revisions'} onClick={() => { setTab('revisions'); setPdf(undefined); }}>Revisions</button>
+      <button aria-pressed={tab === 'originals'} onClick={() => { setTab('originals'); setCompare(undefined); setPdf(undefined); setError(''); }}>Original files</button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
     {tab === 'exports' && <div className="panel-stack">
@@ -162,6 +173,39 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
             if (confirm('Restore this snapshot to the working draft? Saved revisions and PDFs will remain available.')) void work(async () => { await restore(revision); close(); });
           }}>Restore draft</button>
           <button disabled={busy} onClick={() => void work(() => branch(revision))}>Branch variant</button>
+        </div>
+      </article>)}
+    </div>}
+    {tab === 'originals' && <div className="panel-stack">
+      <form className="flex wrap gap" onSubmit={event => {
+        event.preventDefault();
+        if (!source) return;
+        const form = event.currentTarget;
+        void work(async () => {
+          await uploadOriginal(resume.id, source.file, source.id);
+          setSource(undefined); form.reset(); await loadOriginals();
+        });
+      }}>
+        <label className="field">Original PDF or DOCX<input type="file" accept=".pdf,.docx" disabled={busy} onChange={event => {
+          const file = event.target.files?.[0];
+          setSource(file ? { file, id: id() } : undefined);
+        }} /></label>
+        <button disabled={busy || !source}>Save original</button>
+      </form>
+      {!originals.length && <p className="muted">This resume has no saved original files.</p>}
+      {originals.map(file => <article className="history-row" key={file.id}>
+        <div><strong>{file.filename}</strong><small className="muted">{stamp(file.createdAt)} · {Math.ceil(file.size / 1024)} KiB</small></div>
+        <div className="flex wrap gap">
+          <button disabled={busy} onClick={() => void work(async () => {
+            const blob = await fileDownload(originalPath + '/' + file.id + '/download');
+            if (blob.size !== file.size || await sha256(blob) !== file.checksum) throw new Error('The original did not match its saved checksum.');
+            downloadBlob(blob, file.filename);
+          })}>Download original</button>
+          <button className="quiet danger" disabled={busy} onClick={() => {
+            if (confirm('Permanently delete this original file?')) void work(async () => {
+              await api(originalPath + '/' + file.id, 'DELETE'); await loadOriginals();
+            });
+          }}>Delete original</button>
         </div>
       </article>)}
     </div>}

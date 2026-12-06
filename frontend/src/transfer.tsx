@@ -1,14 +1,21 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { useState } from 'react';
 import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from './api';
-import { type Asset, type Backup, type Content, type Export, type SectionKind, type Settings, backupSchema, kinds, newEntry, newParagraph, newSection } from './model';
+import { type Asset, type Backup, type Content, type Export, type Original, type SectionKind, type Settings, backupSchema, id, kinds, newEntry, newParagraph, newSection } from './model';
 import { Dialog, SelectField, TextField, Toggle } from './ui';
 
 type Imported = { kind: SectionKind; title: string; lines: string[]; dates: string[] };
 type Review = { personal: Record<string, string>; sections: Imported[]; unclassified: string[]; warnings: string[] };
-export function ImportDialog({ close, apply, existing }: { close: () => void; apply: (content: Partial<Content>, replace: boolean) => Promise<void> | void; existing?: boolean }) {
+type SourceFile = { file: File; id: string };
+export function ImportDialog({ close, apply, existing }: {
+  close: () => void;
+  apply: (content: Partial<Content>, replace: boolean, source: SourceFile | undefined, resumeId: string) => Promise<void> | void;
+  existing?: boolean;
+}) {
   const [text, setText] = useState('');
   const [review, setReview] = useState<Review>();
+  const [source, setSource] = useState<SourceFile>();
+  const [resumeId] = useState(id);
   const [selected, setSelected] = useState<number[]>([]);
   const [people, setPeople] = useState<string[]>([]);
   const [keepUnclassified, setUnclassified] = useState(true);
@@ -25,6 +32,7 @@ export function ImportDialog({ close, apply, existing }: { close: () => void; ap
         body.append('document', file);
       }
       const next = await api<Review>('/import/' + (file ? 'file' : 'text'), 'POST', body);
+      setSource(file ? { file, id: id() } : undefined);
       setReview(next); setSelected(next.sections.map((_, index) => index)); setPeople(Object.keys(next.personal));
     } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
@@ -56,13 +64,13 @@ export function ImportDialog({ close, apply, existing }: { close: () => void; ap
         section.entries = [entry];
         return section;
       });
-      await apply({ personal, sections }, replace);
+      await apply({ personal, sections }, replace, source, resumeId);
       close();
     } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
-  return <Dialog title={review ? 'Review imported content' : 'Import a resume'} close={close} wide>
+  return <Dialog title={review ? 'Review imported content' : 'Import a resume'} close={() => { if (!busy) close(); }} wide>
     {!review ? <>
-      <p className="muted">Choose a text-based PDF or DOCX up to 2 MiB, or paste resume text. You can review the detected sections before saving.</p>
+      <p className="muted">Choose a text-based PDF or DOCX up to 2 MiB, or paste resume text. Applying the import saves the uploaded file in the resume’s Original files tab.</p>
       <label className="field">Resume file<input type="file" accept=".pdf,.docx" disabled={busy} onChange={event => {
         const file = event.target.files?.[0]; if (file) void load(file);
       }} /></label>
@@ -89,7 +97,7 @@ export function ImportDialog({ close, apply, existing }: { close: () => void; ap
           change={value => setReview({ ...review, unclassified: value.split('\n') })} />
       </div></details>}
       {existing && <Toggle name="Replace existing content" checked={replace} change={setReplace} />}
-      <div className="flex gap"><button onClick={() => setReview(undefined)}>Start over</button>
+    <div className="flex gap"><button disabled={busy} onClick={() => setReview(undefined)}>Start over</button>
         <button className="primary" disabled={busy} onClick={() => void accept()}>Apply selected content</button></div>
     </>}
     {busy && <p role="status">Working…</p>}
@@ -102,16 +110,21 @@ const MAX_EXPANDED = 96 * 1024 * 1024;
 const MAX_MANIFEST = 1_750_000;
 const MAX_RESTORE = 85;
 const manifestPath = 'ddg-manifest.json';
-const filePath = (record: Asset | Export) => 'resumeId' in record ? 'pdfs/' + record.resumeId + '/' + record.id + '.pdf' : 'photos/' + record.id + (record.mime === 'image/png' ? '.png' : '.jpg');
-const list = ['resumes', 'revisions', 'exports', 'assets', 'presets'] as const;
+const filePath = (record: Asset | Export | Original) => {
+  if ('kind' in record) return 'originals/' + record.resumeId + '/' + record.id + (record.mime === 'application/pdf' ? '.pdf' : '.docx');
+  if ('resumeId' in record) return 'pdfs/' + record.resumeId + '/' + record.id + '.pdf';
+  return 'photos/' + record.id + (record.mime === 'image/png' ? '.png' : '.jpg');
+};
+const list = ['resumes', 'revisions', 'exports', 'originals', 'assets', 'presets'] as const;
 type SettingsSummary = { version: 1; createdAt: string; settings: Settings };
-function filesOf(backup: Backup) { return [...backup.exports, ...backup.assets]; }
+function filesOf(backup: Backup) { return [...backup.exports, ...backup.originals, ...backup.assets]; }
 const restoreCount = (backup: Backup) => list.reduce((count, key) => count + backup[key].length, 0);
 async function makeBackup(progress: (message: string) => void) {
   const manifest = await api<SettingsSummary>('/backup/manifest');
   const pages = await Promise.all(list.map(name => all<unknown>('/backup/' + name)));
   const backup = backupSchema.parse({ ...manifest, ...Object.fromEntries(list.map((key, index) => [key, pages[index]])) });
   backup.exports = backup.exports.filter(item => item.status === 'complete');
+  backup.originals = backup.originals.filter(item => item.status === 'complete');
   backup.assets = backup.assets.filter(item => item.status === 'complete');
   const manifestBytes = strToU8(JSON.stringify(backup));
   if (manifestBytes.length > MAX_MANIFEST || restoreCount(backup) > MAX_RESTORE) throw new Error('This workspace exceeds the portable backup record or manifest limit.');
@@ -119,7 +132,8 @@ async function makeBackup(progress: (message: string) => void) {
   let total = manifestBytes.length;
   for (const [index, record] of filesOf(backup).entries()) {
     progress('Retrieving backup file ' + (index + 1) + '…');
-    const path = 'resumeId' in record ? '/resumes/' + record.resumeId + '/exports/' + record.id + '/download' : '/assets/' + record.id + '/download';
+    const path = 'resumeId' in record ? '/resumes/' + record.resumeId + ('kind' in record ? '/originals/' : '/exports/') + record.id + '/download'
+      : '/assets/' + record.id + '/download';
     const blob = await fileDownload(path);
     if (blob.size !== record.size || await sha256(blob) !== record.checksum) throw new Error('A saved file did not match its checksum. The backup was not created.');
     total += blob.size;
@@ -138,7 +152,7 @@ async function readBackup(archive: File) {
     total += entry.originalSize;
     if (total > MAX_EXPANDED || names.size > MAX_RESTORE || names.has(entry.name)) throw new Error('Invalid ZIP expansion or duplicate file.');
     if (entry.name === manifestPath ? entry.originalSize > MAX_MANIFEST
-      : !/^(pdfs\/[\w-]{1,80}\/[\w-]{1,80}\.pdf|photos\/[\w-]{1,80}\.(png|jpg))$/.test(entry.name) || entry.originalSize > 8 * 1024 * 1024) {
+      : !/^(pdfs\/[\w-]{1,80}\/[\w-]{1,80}\.pdf|originals\/[\w-]{1,80}\/[\w-]{1,80}\.(pdf|docx)|photos\/[\w-]{1,80}\.(png|jpg))$/.test(entry.name) || entry.originalSize > 8 * 1024 * 1024) {
       throw new Error('The ZIP contains an unexpected path or oversized file.');
     }
     names.add(entry.name);
@@ -165,7 +179,7 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
     try { await f(); } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
   return <Dialog title="Backup and restore" close={() => { if (!busy) close(); }}>
-    <p className="muted">The backup ZIP contains your personal resume data, including saved PDFs and photos. Keep it in a private location.</p>
+    <p className="muted">The backup ZIP contains your resume data, including saved PDFs, original files, and photos. Keep it in a private location.</p>
     <button disabled={busy} onClick={() => void work(async () => { await makeBackup(setMessage); setMessage('Backup ZIP downloaded.'); })}>Download data backup</button>
     <label className="field">Choose a DDG backup ZIP<input type="file" accept=".zip" disabled={busy} onChange={event => {
       const file = event.target.files?.[0]; if (!file) return;
@@ -173,7 +187,7 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
       void work(async () => setPlan(await readBackup(file)));
     }} /></label>
     {plan && <>
-      <p className="notice">{plan.backup.resumes.length} resumes, {plan.backup.revisions.length} revisions, {plan.backup.exports.length} PDFs, {plan.backup.assets.length} photos, and {plan.backup.presets.length} presets verified.</p>
+      <p className="notice">{plan.backup.resumes.length} resumes, {plan.backup.revisions.length} revisions, {plan.backup.exports.length} PDFs, {plan.backup.originals.length} originals, {plan.backup.assets.length} photos, and {plan.backup.presets.length} presets verified.</p>
       <SelectField label="When a record already exists" options={[{ value: 'merge', label: 'Keep existing records' }, { value: 'replace', label: 'Replace matching drafts and settings' }]} value={mode} change={setMode} />
       <button className="primary" disabled={busy} onClick={() => {
         if (!confirm('Restore the verified backup with the selected collision behavior?')) return;
@@ -183,6 +197,7 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
             const { upload } = await api<{ upload: Upload }>('/backup/stage', 'POST', {
               id: record.id, mime: record.mime, checksum: record.checksum, size: record.size,
               ...('resumeId' in record ? { resumeId: record.resumeId } : {}),
+              ...('kind' in record ? { kind: record.kind } : {}),
             });
             await sendFile(upload, new Blob([Uint8Array.from(plan.data[filePath(record)]).buffer], { type: record.mime }));
           }

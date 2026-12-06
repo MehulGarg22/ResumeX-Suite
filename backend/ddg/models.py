@@ -20,7 +20,8 @@ Bullets = Literal["dot", "dash", "square", "none"]
 Position = Literal["inline", "below", "right"]
 DateFormat = Literal["short", "long", "numeric", "year"]
 EntryLayout = Literal["stacked", "inline"]
-Mime = Literal["application/pdf", "image/png", "image/jpeg"]
+DocumentMime = Literal["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+Mime = Literal["application/pdf", "image/png", "image/jpeg", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
 
 
 class Model(BaseModel):
@@ -223,12 +224,14 @@ class FileInfo(Model):
 
 
 class Asset(FileInfo):
+    mime: Literal["image/png", "image/jpeg"]
     status: Literal["pending", "complete"]
     createdAt: AwareDatetime
     storageKey: Short | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class ExportRequest(FileInfo):
+    mime: Literal["application/pdf"]
     revisionId: Id
     filename: Short
     label: Short
@@ -238,7 +241,22 @@ class ExportRequest(FileInfo):
 
 
 class Export(Asset, ExportRequest):
+    mime: Literal["application/pdf"]
     resumeId: Id
+
+
+class OriginalRequest(FileInfo):
+    mime: DocumentMime
+    size: int = Field(gt=0, le=2 * 1024 * 1024)
+    filename: Name
+
+
+class Original(OriginalRequest):
+    kind: Literal["original"] = "original"
+    resumeId: Id
+    status: Literal["pending", "complete"]
+    createdAt: AwareDatetime
+    storageKey: Short | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class SectionRule(Model):
@@ -272,6 +290,7 @@ class Backup(Model):
     resumes: list[Resume] = Field(max_length=500)
     revisions: list[Revision] = Field(max_length=3000)
     exports: list[Export] = Field(max_length=3000)
+    originals: list[Original] = Field(default_factory=list, max_length=3000)
     assets: list[Asset] = Field(max_length=1000)
     presets: list[Preset] = Field(max_length=500)
     settings: Settings

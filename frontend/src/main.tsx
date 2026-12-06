@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArrowLeft, CloudDownload, Copy, Download, FileClock, FilePlus2, FileText, LayoutGrid, List, LogOut, Moon, Plus, Redo2, Save, Search, Sun, Undo2, Upload } from 'lucide-react';
-import { all, api, ApiError, development, downloadBlob, errorText, fileDownload, initializeAuth, signIn, signOut } from './api';
+import { all, api, ApiError, development, downloadBlob, errorText, fileDownload, initializeAuth, signIn, signOut, uploadOriginal } from './api';
 import { ContentEditor } from './content';
 import { DesignEditor, TemplateThumbnail } from './design';
 import { CopyDialog, ExportDialog, HistoryDialog, photoData, RevisionDialog, saveRevision } from './history';
@@ -50,8 +50,8 @@ function Login({ error }: { error?: string }) {
     {failure && <p className="notice error" role="alert">{failure}</p>}
   </Screen>;
 }
-async function createResume(draft: Draft) {
-  return api<Resume>('/resumes', 'POST', { ...draftSchema.parse(draft), id: id() });
+async function createResume(draft: Draft, resumeId = id()) {
+  return api<Resume>('/resumes', 'POST', { ...draftSchema.parse(draft), id: resumeId });
 }
 async function editableCopy(resume: Resume, snapshot: Snapshot, name: string, variant: boolean) {
   return createResume({
@@ -142,7 +142,7 @@ function Dashboard({ data }: { data: AppData }) {
                     await reload(); setNotice(resume.archived ? 'Resume restored.' : 'Resume archived.');
                   })}><Archive /> {resume.archived ? 'Restore' : 'Archive'}</button>
                   <button className="danger" onClick={() => {
-                    if (confirm('Permanently delete this resume and its saved revisions and PDFs?')) void work(async () => {
+                    if (confirm('Permanently delete this resume and its saved revisions, PDFs, and original files?')) void work(async () => {
                       await api('/resumes/' + resume.id + '?cascade=true', 'DELETE'); await reload();
                     });
                   }}>Delete</button>
@@ -163,9 +163,15 @@ function Dashboard({ data }: { data: AppData }) {
     })}><Plus /> Create resume</button>
     {error && <p className="notice error" role="alert">{error}</p>}
   </Dialog>}
-  {modal === 'import' && <ImportDialog close={() => setModal('')} apply={async content => {
+  {modal === 'import' && <ImportDialog close={() => setModal('')} apply={async (content, _replace, source, resumeId) => {
     const draft = newDraft();
-    const resume = await createResume({ ...draft, name: 'Imported resume', snapshot: { ...draft.snapshot, content: { ...draft.snapshot.content, ...content } } });
+    const imported = { ...draft, name: 'Imported resume', snapshot: { ...draft.snapshot, content: { ...draft.snapshot.content, ...content } } };
+    const resume = await createResume(imported, resumeId).catch(async error => {
+      if (!(error instanceof ApiError) || error.status !== 409) throw error;
+      const saved = await api<Resume>('/resumes/' + resumeId);
+      return api<Resume>('/resumes/' + resumeId, 'PUT', { version: saved.version, draft: imported });
+    });
+    if (source) await uploadOriginal(resume.id, source.file, source.id);
     await reload(); open(resume);
   }} />}
   {modal === 'backup' && <BackupDialog close={() => setModal('')} restored={() => void reload()} />}
@@ -340,12 +346,13 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
           version: latest.version, sourceId: source.id, sourceVersion: source.version, sectionIds: selected,
         })); setNotice('Sections copied.');
       }} />}
-    {modal === 'import' && <ImportDialog existing close={() => setModal('')} apply={(content: Partial<Content>, replace) => {
+    {modal === 'import' && <ImportDialog existing close={() => setModal('')} apply={async (content: Partial<Content>, replace, source) => {
       const merged = replace ? { ...snapshot.content, ...content } : {
         ...snapshot.content, personal: { ...content.personal, ...Object.fromEntries(Object.entries(snapshot.content.personal).filter(([, value]) => value.trim())) },
         sections: [...snapshot.content.sections, ...(content.sections ?? [])],
       };
       if (merged.sections.length > 40) throw new Error('Remove sections or select fewer before importing.');
+      if (source) await uploadOriginal(initial.id, source.file, source.id);
       updateSnapshot({ ...snapshot, content: merged });
     }} />}
     {modal === 'variant' && <Dialog title="Create independent variant" close={() => setModal('')}>

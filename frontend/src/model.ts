@@ -68,10 +68,17 @@ export const fileInfoSchema = z.object({
   id: identifier, size: z.number().int().positive().max(8 * 1024 * 1024),
   checksum: z.string().regex(/^[a-f0-9]{64}$/), mime: z.enum(['application/pdf', 'image/png', 'image/jpeg']),
 });
-export const assetSchema = fileInfoSchema.extend({ status: z.enum(['pending', 'complete']), createdAt: instant, storageKey: short.optional() });
-export const exportSchema = assetSchema.extend({
+const storedFileSchema = fileInfoSchema.extend({ status: z.enum(['pending', 'complete']), createdAt: instant, storageKey: short.optional() });
+export const assetSchema = storedFileSchema.extend({ mime: z.enum(['image/png', 'image/jpeg']) });
+export const exportSchema = storedFileSchema.extend({
+  mime: z.literal('application/pdf'),
   resumeId: identifier, revisionId: identifier, filename: short, label: short,
   pageCount: z.number().int().positive(), templateVersion: z.literal(1), rendererVersion: z.literal(1),
+});
+export const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const originalSchema = storedFileSchema.extend({
+  kind: z.literal('original'), resumeId: identifier, filename: short.min(1),
+  mime: z.enum(['application/pdf', docxMime]), size: z.number().int().positive().max(2 * 1024 * 1024),
 });
 export const sectionRuleSchema = z.object({
   id: identifier, kind: z.enum(kinds), column: z.enum(['main', 'sidebar']),
@@ -85,6 +92,7 @@ export const settingsSchema = z.object({ theme: z.enum(['system', 'light', 'dark
 export const backupSchema = z.object({
   version: z.literal(1), createdAt: instant, resumes: z.array(resumeSchema).max(500), revisions: z.array(revisionSchema).max(3000),
   exports: z.array(exportSchema).max(3000), assets: z.array(assetSchema).max(1000), presets: z.array(presetSchema).max(500), settings: settingsSchema,
+  originals: z.array(originalSchema).max(3000).default([]),
 });
 export type SectionKind = typeof kinds[number];
 export type TemplateId = z.infer<typeof templateId>;
@@ -102,6 +110,7 @@ export type Resume = z.infer<typeof resumeSchema>;
 export type Revision = z.infer<typeof revisionSchema>;
 export type Asset = z.infer<typeof assetSchema>;
 export type Export = z.infer<typeof exportSchema>;
+export type Original = z.infer<typeof originalSchema>;
 export type Preset = z.infer<typeof presetSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 export type Backup = z.infer<typeof backupSchema>;

@@ -12,4 +12,6 @@ Use **Create variant** under **Variant and filing details** to make an independe
 
 **Download** creates a local PDF. Choose whether to save those exact bytes to PDF history. A successful local download may precede completion of the history upload. If an upload fails, retry it in the same dialog. A previously saved PDF retains its original content after you change the draft.
 
-Use **Backup and restore** from the library to download a private ZIP of drafts, revisions, presets, settings, PDFs, and photos. Review a backup's contents and collision behavior before restoring. Keep the ZIP somewhere you control because it contains personal data.
+When you apply a PDF or DOCX import, DDG saves the original file with the resume. Open **History → Original files** to download it or attach a PDF or DOCX without importing its contents. Files up to 2 MiB are supported. The original, saved revisions, and exported PDFs can each be retrieved separately.
+
+Use **Backup and restore** from the library to download a private ZIP of drafts, revisions, presets, settings, PDFs, originals, and photos. Review a backup's contents and collision behavior before restoring. Keep the ZIP somewhere you control because it contains personal data.

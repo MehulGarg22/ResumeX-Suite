@@ -40,6 +40,19 @@ test('creates and reopens a resume, previews and saves its exact downloaded PDF'
   await page.reload();
   await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('New display name');
   expect((await page.request.get(remote.url).then(response => response.body())).equals(data)).toBe(true);
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Import resume', exact: true }).click();
+  await page.getByLabel('Resume file').setInputFiles({ name: 'original.pdf', mimeType: 'application/pdf', buffer: data });
+  await page.getByRole('button', { name: 'Apply selected content' }).click();
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('test@example.com');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'View history for Imported resume', exact: true }).click();
+  await page.getByRole('button', { name: 'Original files', exact: true }).click();
+  await expect(page.getByText('original.pdf', { exact: true })).toBeVisible();
+  const sourceDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download original', exact: true }).click();
+  expect((await readFile((await (await sourceDownload).path())!)).equals(data)).toBe(true);
 });
 
 test('all templates render searchable fonts and links including multipage columns', async ({ page }) => {

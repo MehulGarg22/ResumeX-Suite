@@ -90,6 +90,8 @@ def test_production_authorizer_rejects_missing_wrong_owner_and_id_token():
         return authorize
 
     assert TestClient(app).get("/api/resumes").status_code == 401
+    assert TestClient(app).get("/api/resumes/master/originals").status_code == 401
+    assert TestClient(claims_asgi({**valid, "sub": "other"})).get("/api/resumes/master/originals/source/download").status_code == 403
     assert TestClient(claims_asgi({**valid, "sub": "other"})).get("/api/resumes").status_code == 403
     assert TestClient(claims_asgi({**valid, "scope": "openid"})).get("/api/resumes").status_code == 403
     assert TestClient(claims_asgi({**valid, "token_use": "id"})).get("/api/resumes").status_code == 401
@@ -126,6 +128,58 @@ def test_import_review_keeps_unknown_text_and_rejects_bad_format():
         archive.writestr("word/document.xml", "<!DOCTYPE malicious>")
         archive.writestr("[Content_Types].xml", "")
     assert client.post("/api/import/file", files={"document": ("unsafe.docx", fake.getvalue())}).status_code == 422
+
+
+def test_originals_preserve_pdf_and_docx_bytes_through_backup_restore():
+    client = TestClient(app_for(development=True))
+    resume = client.post("/api/resumes", json={"id": "master", **draft()}).json()
+    base = "/api/resumes/master/originals"
+    doc = Document()
+    doc.add_paragraph("Example resume")
+    buffer = BytesIO()
+    doc.save(buffer)
+    originals = []
+    files = {}
+    for ext, mime, data in (
+        ("pdf", "application/pdf", b"%PDF-1.7\noriginal bytes"),
+        ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer.getvalue()),
+    ):
+        request = dict(id=ext, filename=f"../Source.{ext}", mime=mime, size=len(data), checksum=hashlib.sha256(data).hexdigest())
+        pending = client.post(base, json=request).json()
+        assert pending["record"]["storageKey"] == f"originals/master/{ext}.{ext}"
+        assert client.post("/api/resumes/missing/originals", json=request).status_code == 404
+        assert client.post(base, json={**request, "checksum": "0" * 64}).status_code == 409
+        url = pending["upload"]["url"]
+        route = base + "/" + ext
+        assert client.get(route + "/download").status_code == 409
+        assert client.put(url, content=data[:-1]).status_code == 422
+        assert client.put(url, content=data).status_code == 204
+        response = client.post(route + "/complete")
+        assert response.status_code == 200, response.text
+        originals.append(response.json())
+        files[ext] = data
+        assert "/" not in response.json()["filename"]
+        assert client.post(base, json=request).json()["upload"] is None
+        assert client.get(client.get(route + "/download").json()["url"]).content == data
+
+    target = TestClient(app_for(development=True))
+    for record in originals:
+        upload = target.post("/api/backup/stage", json={
+            key: record[key] for key in ("id", "size", "mime", "checksum", "resumeId", "kind")
+        }).json()["upload"]
+        assert target.put(upload["url"], content=files[record["id"]]).status_code == 204
+    backup = {**client.get("/api/backup/manifest").json(), "resumes": [resume], "originals": originals,
+              "revisions": [], "exports": [], "assets": [], "presets": []}
+    assert len(client.get("/api/backup/originals").json()["items"]) == 2
+    response = target.post("/api/backup/restore", json={"mode": "merge", "backup": backup, "confirmed": True})
+    assert response.status_code == 200, response.text
+    assert len(target.get(base).json()["items"]) == 2
+    assert target.get(target.get(base + "/docx/download").json()["url"]).content == files["docx"]
+    assert target.delete(base + "/pdf").status_code == 204
+    assert target.get(base + "/pdf/download").status_code == 404
+    assert target.delete("/api/resumes/master").status_code == 409
+    assert target.delete("/api/resumes/master?cascade=true").status_code == 204
+    assert target.get(base + "/docx/download").status_code == 404
 
 
 def test_backup_merges_or_replaces_using_target_identity():
