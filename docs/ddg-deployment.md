@@ -1,5 +1,17 @@
 # AWS deployment and independent recovery
 
+Netlify CORS: `DDGFrontendOrigin` defaults to `https://resumexsuite.netlify.app`.
+The template allows it alongside CloudFront in API Gateway and private S3.
+For another site, pass `-FrontendOrigin` to `scripts/ddg-deploy.ps1` with the
+exact HTTPS origin (no path or trailing slash). API Gateway manages CORS for
+all HTTP integrations; JWT authentication and owner checks remain required.
+No frontend rebuild is needed for this infrastructure change.
+
+Use `scripts/ddg-smoke.ps1 -Profile ddg -Origin https://resumexsuite.netlify.app
+-ProbeLambda` to check all 40 route preflights, JWT protection and nine Lambda
+runtimes. Signed-in data workflows require separate acceptance checks; these
+smoke probes do not modify personal records.
+
 ## Account preparation
 
 Deployment requires an authorized temporary non-root identity, an active AWS Free account plan, available credits, an unexpired account and eligible services in ap-south-1. The deploy script checks identity and Free plan state, validates the template and requests CloudFormation change-set confirmation. Obtain deployment approval before running it. Keep credentials in the AWS profile.

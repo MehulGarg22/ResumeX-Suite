@@ -1,5 +1,14 @@
 # DDG Phase 2 handoff
 
+## Netlify API access — 6 December 2026
+
+Resolved the post-login CORS failure by deploying DDGFrontendOrigin for the exact
+Netlify site in API Gateway and S3 while preserving CloudFront. Stack status is
+UPDATE_COMPLETE. The smoke script now accepts -Origin and checks all 40 routes.
+Netlify preflight/JWT boundary checks and nine Lambda startup probes passed.
+No frontend build or personal data mutations were performed. Complete signed-in
+browser acceptance with the owner's existing Cognito session.
+
 ## AWS release verification
 
 The backend and CloudFormation update completed on 6 December 2026 with UPDATE_COMPLETE. Free-plan checks before and after deployment showed an active Free account with USD 199.74 credits, expiring 28 February 2027. The current owner and external Cognito configuration were preserved. All nine Linux Lambda runtimes passed the deployed checks, including owner-scoped reads and a synthetic multipart DOCX import through the bounded subprocess. All 40 routes passed JWT and CORS checks. Five DynamoDB owner records remained identical and two private PDF objects matched their stored checksums. The frontend production environment file is prepared locally. The owner still needs to run the production build and publication commands. Signed-in acceptance of that new frontend remains pending.

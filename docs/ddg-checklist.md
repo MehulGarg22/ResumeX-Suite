@@ -1,5 +1,14 @@
 # DDG implementation and verification
 
+## Netlify CORS correction — 6 December 2026
+
+CloudFormation reached UPDATE_COMPLETE after adding the exact Netlify origin to
+API Gateway and private S3 CORS. The Free plan remained active with USD 199.74
+credits. All 40 Netlify route preflights and JWT boundary checks passed; all nine
+Lambda runtimes started and rejected unauthenticated probes. An untrusted origin
+received no CORS permission. SAM lint and PowerShell parsing passed. No frontend
+build was run. Signed-in data-changing acceptance remains a separate check.
+
 ## Nine-function AWS deployment
 
 On 6 December 2026, the active Free account held USD 199.74 in remaining credits and expired on 28 February 2027. The authorized backend change set completed with UPDATE_COMPLETE in ap-south-1. The existing workspace and external Cognito parameters were retained. All nine deployed Python 3.13 runtimes passed owner-scoped read or synthetic import checks, including the real Linux DOCX subprocess. Forty explicit HTTP API routes enforced JWT authorization and allowed the configured browser origin. All five owner records matched the pre-deployment snapshot, and both archived/original S3 PDFs matched their recorded SHA-256 checksums. The public Cognito client supports SRP and refresh tokens. Frontend production settings were generated into the ignored local environment file. The owner runs the frontend production build and upload separately.
