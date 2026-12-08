@@ -1,5 +1,13 @@
 # DDG Phase 2 handoff
 
+## Resume row polish — 9 December 2026
+
+List rows now use compact centered thumbnails, smaller secondary metadata, subtle
+hover borders and an explicit Open action. Phones retain an accessible action bar
+below the title area. Desktop/375px visual checks and mobile menu opening passed;
+typecheck passed. Owner must publish frontend source through GitHub/Netlify.
+No production build or cloud changes were made for this presentation update.
+
 ## Trash release and responsive actions — 9 December 2026
 
 The current release supersedes the earlier parent-deletion restriction below:

@@ -1,5 +1,13 @@
 # DDG implementation and verification
 
+## Compact resume rows — 9 December 2026
+
+- Refined list density, thumbnail centering, title/metadata hierarchy and subtle
+  whole-row hover border. Removed the large colored clickable-area hover fill.
+- Added explicit Open beside secondary actions; phones place Open at the left of
+  a separate action bar. Desktop and 375px browser inspection/menu opening passed.
+- Typecheck passed. Presentation-only change; no production build or AWS update.
+
 ## 20-day Trash and responsive action follow-up — 9 December 2026
 
 - Implemented and deployed recoverable Trash, master caution, typed permanent
