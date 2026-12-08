@@ -1,5 +1,31 @@
 # DDG Phase 2 handoff
 
+## Responsive navigation and editor review — 9 December 2026
+
+Header now offers hamburger navigation at <=950px. It reuses the accessible
+native dialog component for library/account actions and library backup access.
+Wide screens retain visible desktop controls and sidebar. Header home navigation
+saves the active editor first, matching sign-out protection. Secondary editor
+actions move into Resume options at <=760px while Save and Download stay visible.
+At <=420px, a horizontal save indicator sits above five evenly sized controls.
+Mobile form text avoids automatic small-text zoom and controls have 44px touch
+height. Dialogs, cards and toolbars wrap within their containers; PDF manual zoom
+can scroll within the viewer while the page itself reflows.
+
+PDF fullscreen now falls back to an expanded, closable preview dialog when the
+browser lacks native fullscreen or rejects the request. This does not change the
+generated PDF or page size. The fallback retains the selected page; physical iOS
+behavior still needs device testing.
+
+Verified browser viewport widths 320, 390, 768, 1024 and 1440 across library/editor,
+with 844x390 landscape PDF/editor and narrow account/design forms. No document
+horizontal overflow in the checked states. Exercised mobile navigation, backup
+dialog, editor action dialog, preview/editor switching and local exit/reopen.
+Typecheck and development compilation passed. No broad automated suite or
+production build, no cloud changes, no dependency additions and no resume edits.
+Local frontend development server restarted on port 3000; existing backend data
+was preserved. Reference: https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
+
 ## Compact landing page and deletion safeguards — 9 December 2026
 
 `confirmDeletion()` now marks permanent deletions explicitly. Resume deletion

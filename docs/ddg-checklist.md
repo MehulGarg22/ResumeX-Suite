@@ -1,5 +1,28 @@
 # DDG implementation and verification
 
+## Responsive workspace review — 9 December 2026
+
+- Added phone/tablet hamburger navigation with library, appearance, sign-out and
+  library backup access. Dialog supplies focus containment, Escape/close and
+  focus restoration; desktop controls/sidebar remain available on wide layouts.
+- Added mobile editor options for revisions/history/import/copy/variants; Save
+  and Download remain in the toolbar. Narrow layout gives save status its own
+  row; inputs/variant selector fit the available width. Navigating home from the
+  editor now saves first and stays in place if saving fails.
+- Mobile buttons have 44px minimum height, forms use 16px input text, certification
+  choices use two columns on narrow phones, and dialogs constrain their own scroll.
+  PDF preview retains fit/zoom/page navigation and has an expanded dialog fallback
+  when native fullscreen is unavailable or rejected. PDF page geometry unchanged.
+- Visually checked library at 320/390/768/1024/1440px widths and editor/PDF at
+  320/390/768/1440px plus 844x390 landscape: no page-level horizontal overflow.
+  Sign-in checked at 320/390/768/1440px and signup/design at 320px. Opened mobile
+  navigation, backup and editor-options dialogs; exited/reopened local session.
+- Typecheck passed and local development compilation reported no issues. Used
+  focused browser inspection rather than broad test suites; no production build,
+  AWS changes, new packages or resume content edits. Physical-device/browser-engine
+  coverage remains outside these viewport checks; fullscreen fallback not exercised
+  on a physical iOS device.
+
 ## Library action cleanup — 9 December 2026
 
 - Kept a single New resume and Import resume action in the library header.
