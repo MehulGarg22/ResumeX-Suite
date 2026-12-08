@@ -384,3 +384,50 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
 @keyframes toast-arrive { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .studio-toast, .toast-lifetime { animation: none; } }
 @media (max-width: 490px) { .notification-stack { right: 1rem; bottom: 1rem; } }
+.mobile-menu-toggle, .editor-actions .editor-more-toggle { display: none; }
+.workspace-mobile-nav { display: grid; gap: .5rem; min-width: 0; }
+.workspace-mobile-nav button { justify-content: flex-start; width: 100%; min-height: 44px; white-space: normal; text-align: left; }
+.brand, .brand > span:last-child, .library-main, .editor-identity, .editor-actions, .field, .field-grid, .detail-body { min-width: 0; }
+.dialog { max-width: calc(100vw - 1.5rem); max-height: calc(100dvh - 2rem); overflow: auto; }
+.dialog-body { min-width: 0; overflow-wrap: anywhere; }
+.dialog-body input, .dialog-body select, .dialog-body textarea { max-width: 100%; }
+@media (max-width: 950px) {
+  .site-nav .desktop-account-action { display: none; }
+  .site-nav .mobile-menu-toggle { display: inline-flex; width: 44px; height: 44px; }
+  .dashboard .library-sidebar { display: none; }
+  .site-inner { gap: .65rem; }
+  .brand strong, .brand small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brand > span:last-child { display: grid; }
+}
+@media (max-width: 760px) {
+  button, .button, button.icon { min-height: 44px; }
+  button.icon { min-width: 44px; }
+  input:not([type="checkbox"]):not([type="color"]), select, textarea { font-size: 1rem; }
+  .editor-toolbar { padding: .6rem .75rem; }
+  .editor-identity { display: grid; grid-template-columns: 44px minmax(0, 1fr); width: 100%; gap: .4rem .5rem; }
+  .editor-identity > .icon { grid-row: span 2; align-self: start; }
+  .editor-identity input.resume-name, .editor-identity select { width: 100%; max-width: 100%; }
+  .editor-identity select { grid-column: 2; }
+  .editor-actions { width: 100%; gap: .3rem; }
+  .editor-actions .editor-revision-action { display: none; }
+  .editor-actions .editor-more-toggle { display: inline-flex; }
+  .editor-actions .save-status { margin-right: auto; }
+  .editor-actions > button { min-width: 44px; }
+  .editor-split .preview-panel { height: max(20rem, calc(100dvh - 18rem)); min-width: 0; }
+  .viewer-bar { justify-content: center; gap: .5rem; }
+  .viewer-controls { justify-content: center; }
+  .viewer-controls select { min-width: 0; max-width: 7rem; }
+  .library-actions, .card-actions, .tree-actions, .confirmation-actions { flex-wrap: wrap; }
+  .confirmation-actions > button { flex: 1 1 auto; }
+  .history-row, .resume-card, .tree-row { min-width: 0; overflow-wrap: anywhere; }
+  .dialog > header { padding: .75rem; }
+  .dialog-body { padding: .8rem; }
+}
+@media (max-width: 420px) {
+  .editor-actions { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 44px); gap: .25rem; }
+  .editor-actions .save-status { font-size: .6rem; overflow-wrap: anywhere; }
+  .editor-actions > button { padding: .4rem; }
+  .editor-actions .primary > span { display: none; }
+  .library-overview > div { padding: .7rem .45rem; }
+  .cert-layout-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

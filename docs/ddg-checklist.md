@@ -1,5 +1,12 @@
 # DDG implementation and verification
 
+## Library action cleanup — 9 December 2026
+
+- Kept a single New resume and Import resume action in the library header.
+  Removed sidebar duplicates and the extra empty-library creation button.
+  Template selection remains in the New resume dialog. Source/diff inspection
+  only for this static JSX cleanup; no build, test suite, data or AWS changes.
+
 ## Authorized local-to-cloud resume transfer — 9 December 2026
 
 - Verified the requested account's Cognito subject against the deployed storage

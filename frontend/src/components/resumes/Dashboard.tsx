@@ -1,7 +1,7 @@
 import { confirmDeletion } from './Notifications';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FilePlus2, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
 import { all, api, ApiError, downloadBlob, errorText, fileDownload, uploadOriginal } from '../../services/api';
 import { TemplateThumbnail } from './design';
 import { HistoryDialog } from './history';
@@ -134,12 +134,10 @@ export function Dashboard({ data }: { data: AppData }) {
       {node.children.length > 0 && <ul id={'tree-children-' + resume.id} className="tree-children" hidden={!expanded}>{node.children.map(child => treeNode(child, depth + 1, root))}</ul>}
     </li>;
   };
-  return <><Header data={data} /><main className="dashboard library-shell">
+  return <><Header data={data} openBackup={() => setModal('backup')} /><main className="dashboard library-shell">
     <aside className="library-sidebar" aria-label="Workspace navigation">
       <span className="eyebrow">YOUR WORKSPACE</span>
       <button className="sidebar-item selected" onClick={() => { setQuery(''); setArchived(false); setTrack('all'); }}><LayoutGrid /> Resume library <span>{resumes.length}</span></button>
-      <button className="sidebar-item" onClick={() => { setName(''); setTemplate('classic'); setModal('create'); }}><FilePlus2 /> Choose a template</button>
-      <button className="sidebar-item" onClick={() => setModal('import')}><Upload /> Import a document</button>
       <div className="sidebar-tracks"><span className="eyebrow">PROFILE TRACKS</span>
         {forest.length ? forest.map(({ resume }) => <button key={resume.id} data-form-tone={toneFor(resume)} onClick={() => { changeView('tree'); setTrack(resume.id); }}><span className="track-dot" />{resume.name}<small>{(descendants.get(resume.id) ?? 0) + 1}</small></button>) : <p className="muted">Your master profiles will appear here.</p>}
       </div>
@@ -190,7 +188,7 @@ export function Dashboard({ data }: { data: AppData }) {
       {rows.length === 0 ? <section className="empty-library">
         <div className="empty-icon"><FileText /></div>
         <h2>{query ? 'No matching resumes' : archived ? 'No archived resumes' : 'Start your first resume'}</h2>
-        {!query && !archived && <button onClick={() => { setName(''); setTemplate('classic'); setModal('create'); }}><FilePlus2 /> Create blank resume</button>}
+        {!query && !archived && <p className="muted">Use New resume above to choose a template, or import an existing document.</p>}
       </section> : tree ? <ul className="resume-tree" aria-label="Resume family trees">{visibleTree.map(node => treeNode(node, 0, node.resume))}</ul> : <div className={settings.layout === 'grid' ? 'resume-grid' : 'resume-list'}>
         {rows.map(resume => {
           const latest = files.find(file => file.resumeId === resume.id);

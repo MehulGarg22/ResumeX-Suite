@@ -1,7 +1,7 @@
 import { confirmAction } from './Notifications';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Copy, Download, FileClock, GitBranch, Plus, Redo2, RefreshCw, Save, Undo2, Upload } from 'lucide-react';
+import { ArrowLeft, Copy, Download, FileClock, GitBranch, Plus, Redo2, RefreshCw, Save, Undo2, Upload, Ellipsis } from 'lucide-react';
 import { api, development, errorText, uploadOriginal } from '../../services/api';
 import { ContentEditor } from './content';
 import { DesignEditor } from './design';
@@ -10,7 +10,7 @@ import type { Content, Draft, Resume, Snapshot } from '../../models/resume';
 import { PdfViewer, usePreview } from './preview';
 import { AtsReadiness, checks } from './quality';
 import { ImportDialog } from './transfer';
-import { BranchDialog, SplitHandle, TextField, Toast } from './ui';
+import { BranchDialog, Dialog, SplitHandle, TextField, Toast } from './ui';
 import { useAuth } from '../loginAuth/authContext';
 import { useDraft } from './useDraft';
 import { Screen, Header, LoadingScreen, type AppData } from './WorkspaceLayout';
@@ -37,7 +37,7 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
   const { draft } = state;
   const [tab, setTab] = useState<'content' | 'design' | 'quality'>('content');
   const [mobile, setMobile] = useState<'editor' | 'preview'>('editor');
-  const [modal, setModal] = useState<'revision' | 'history' | 'download' | 'copy' | 'import' | 'variant' | ''>('');
+  const [modal, setModal] = useState<'revision' | 'history' | 'download' | 'copy' | 'import' | 'variant' | 'actions' | ''>('');
   const [photo, setPhoto] = useState<{ id: string; url?: string; error?: string }>();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -107,8 +107,9 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
             catch (error) { setError(errorText(error)); }
             finally { setSaving(false); }
           }}><Save /><span>{saving ? 'Saving…' : toast && ['Draft saved', 'All changes are already saved'].includes(toast.message) ? 'Saved' : 'Save'}</span></button>
-          <button aria-label="Save named revision" title="Save named revision" onClick={() => setModal('revision')}><FileClock /><span>Revision</span></button>
-          <button className="primary" onClick={() => setModal('download')}><Download /><span>Download</span></button>
+          <button className="editor-revision-action" aria-label="Save named revision" title="Save named revision" onClick={() => setModal('revision')}><FileClock /><span>Revision</span></button>
+          <button className="primary" aria-label="Download" title="Download PDF" onClick={() => setModal('download')}><Download /><span>Download</span></button>
+          <button className="icon editor-more-toggle" aria-label="More resume options" aria-haspopup="dialog" aria-expanded={modal === 'actions'} onClick={() => setModal('actions')}><Ellipsis /></button>
         </div>
       </div>
       {(state.message || error || notice) && <div className="editor-notice">
@@ -174,6 +175,13 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
       </div>
     </main>
     {toast && <Toast key={toast.id} message={toast.message} dismiss={() => setToast(undefined)} />}
+    {modal === 'actions' && <Dialog title="Resume options" close={() => setModal('')}><nav className="workspace-mobile-nav" aria-label="Resume actions">
+      <button onClick={() => setModal('revision')}><FileClock /> Save named revision</button>
+      <button onClick={() => setModal('history')}><FileClock /> Version and PDF history</button>
+      <button onClick={() => setModal('import')}><Upload /> Import content</button>
+      <button onClick={() => { setCopyParent(undefined); setModal('copy'); }}><Copy /> Copy sections</button>
+      <button onClick={() => setModal('variant')}><GitBranch /> Create variant</button>
+    </nav></Dialog>}
     {modal === 'download' && <ExportDialog initial={draft.filename || draft.name} capture={capture} save={state.save} resume={initial.id} close={() => setModal('')} />}
     {modal === 'revision' && <RevisionDialog close={() => setModal('')} save={async (name, notes) => {
       await state.save(); await saveRevision(initial.id, snapshot, name, notes); notify('Revision saved');
