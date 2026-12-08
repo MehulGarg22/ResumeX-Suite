@@ -8,7 +8,7 @@ import { HistoryDialog } from './history';
 import { draftOf, type Export, type Resume, type TemplateId } from '../../models/resume';
 import { newDraft, templateFor, templates } from './templates';
 import { BackupDialog, ImportDialog } from './transfer';
-import { BranchDialog, Dialog, SelectField, TextField } from './ui';
+import { BranchDialog, Dialog, SelectField, TextField, Toast } from './ui';
 import { Header, type AppData } from './WorkspaceLayout';
 import { LoadingState } from './LoadingState';
 import { companyBranch, createResume, editableCopy, familyPath, resumeForest, type ResumeNode } from './resumeActions';
@@ -185,7 +185,7 @@ export function Dashboard({ data }: { data: AppData }) {
         <div className="flex wrap gap"><button onClick={() => setCollapsed(new Set())}>Expand all</button><button disabled={Boolean(search)} onClick={() => setCollapsed(new Set(resumes.map(item => item.id)))}>Collapse all</button><small className="muted">{rows.length} matching {rows.length === 1 ? 'resume' : 'resumes'}{search ? ' · matching ancestor paths expanded' : ''}</small></div>
       </div>}
       {error && !edit && <p className="notice error" role="alert">{error}</p>}
-      {notice && <p className="notice" role="status">{notice}</p>}
+      {notice && <Toast key={notice} message={notice} dismiss={() => setNotice('')} />}
       {busy && <LoadingState inline title="Updating your library…" />}
       {rows.length === 0 ? <section className="empty-library">
         <div className="empty-icon"><FileText /></div>

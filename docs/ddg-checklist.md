@@ -1,5 +1,42 @@
 # DDG implementation and verification
 
+## Accounts, startup and notifications — 9 December 2026
+
+- One initial HTML loading surface remains mounted through session restoration
+  and workspace hydration. No second React startup animation replaces it.
+- Existing us-east-1 Cognito pool/client reused without modifying either shared
+  resource. Added full-name/email registration, email confirmation/resend,
+  password recovery/reset, and retained first-password/MFA challenges.
+- Visible sign-out in workspace headers, including mobile. Editor saves before
+  signing out; failed saves leave the editor open. Local mode has explicit exit
+  and reopen controls and keeps its development workspace.
+- New accounts map to validated `tenant-<Cognito sub>` workspace keys. The legacy
+  owner mapping is preserved. Workspace identity never comes from request bodies.
+- CloudFormation updates existing domain IAM namespace permissions and all nine
+  function environments. Shared execution roles can access the DDG tenant
+  namespace; each handler enforces the caller's individual workspace boundary.
+- Native alert/confirm calls removed from frontend source. Sign-out and success
+  notifications use the Studio toast, six-second timeout, close button, polite
+  announcements and reduced-motion styling. Destructive choices use the existing
+  accessible in-app dialog and require explicit confirmation.
+- Typecheck passed; Jest 6 suites / 23 tests passed; pytest 48 passed (one existing
+  Starlette deprecation warning). SAM lint and Linux artifact verification passed.
+- Focused Playwright regression passed on isolated ports 3016/8016: startup,
+  signup fields, local exit/reopen, zero native dialogs, manual toast dismissal
+  and automatic dismissal after six seconds. Existing workspace stayed running.
+- AWS Free plan ACTIVE, USD 199.730307 remaining before deployment, expiration
+  28 February 2027. No account upgrade, new service or dependency installation.
+- Reviewed change set `ddg-private-workspaces-20261209` completed UPDATE_COMPLETE.
+  API template unchanged (dependency-only change); no table/bucket/Cognito replacement.
+- All 40 live route/JWT/CORS checks and nine Lambda cold-import probes passed.
+  Direct Lambda tenant acceptance checked DynamoDB CRUD, S3 upload/completion,
+  exact-byte download, cross-account denial, cleanup and unchanged owner records.
+  These admin-invocation checks supplement gateway authentication checks; no fake
+  token was accepted by API Gateway and no real signup emails were sent for tests.
+- Ten portable Lambda ZIPs and `private-workspaces-sha256.txt` remain under
+  `.ddg-artifacts`; previous layer/template retained in private-backups.
+- No npm production build, Git push or frontend publication was performed.
+
 ## Studio and loading-state verification — 9 December 2026
 
 - Studio sign-in, library rail and editor section navigation visually inspected.

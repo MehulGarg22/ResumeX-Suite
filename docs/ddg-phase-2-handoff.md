@@ -1,5 +1,62 @@
 # DDG Phase 2 handoff
 
+## Private account workspaces and notification update — 9 December 2026
+
+The existing external Cognito pool `us-east-1_tmVDfmzbw` and public client are
+reused. Self-registration is enabled, name/email are required and email is
+auto-verified by Cognito. DDG now exposes registration, confirmation/resend and
+password recovery through the existing open-source SDK, with no pool/client
+changes. Existing accounts can sign in; each gets a private DDG workspace.
+Session SDK storage remains sessionStorage. Real email delivery/new account
+creation was not exercised; form flows were tested with mocked SDK operations.
+
+`DDG_MULTI_USER=true` enables validated UUID subjects mapped to `tenant-<sub>`.
+The existing administrator still maps to the original storage subject, preserving
+all records. IAM retains the original partition/prefix and adds only the DDG
+tenant namespace, with domain-specific actions and no Scan. These are shared
+Lambda execution roles: request-level tenant isolation is enforced by verified
+gateway claims, the common authorizer and owner-scoped storage operations.
+Local server explicitly disables multi-user mode and retains local development
+identity. No changes were made to InvoiceLedger or CloudXSuite.
+
+Startup keeps one HTML loading surface through authentication and data hydration.
+The header shows sign-out on dashboard/editor/error surfaces and saves the active
+editor before clearing its session/recovery data. Local mode exits to the landing
+page and can reopen its local workspace. Browser alert/confirm calls were replaced
+throughout the frontend by six-second dismissible Studio notifications and
+explicit in-app confirmations for destructive actions. Save errors remain visible
+in the editor so the timed notification is not the sole recovery instruction.
+
+Backend and IAM deployed via reviewed CloudFormation change set
+`ddg-private-workspaces-20261209`: UPDATE_COMPLETE. Verified ACTIVE FREE plan and
+USD 199.730307 credits before deployment, expiring 28 February 2027. No new AWS
+services or upgrade. Common layer SHA256:
+`88938cb3ef62417ddb2546f3912f31eb1cea25f7ce8786320eaa78fa8adb7a85`.
+Candidate/deployed input `.ddg-artifacts/auth-private-workspaces-template.json`,
+rollback template/layer under `.ddg-artifacts/private-backups`, all ten portable
+ZIPs and manifest `.ddg-artifacts/private-workspaces-sha256.txt` retained.
+
+Validation: typecheck; 23 Jest tests; 48 pytest tests; SAM lint; Linux ZIP/native
+verification; 40 live gateway route/CORS/JWT checks; nine Lambda import probes.
+One focused Playwright regression passed on separate localhost ports 3016/8016,
+covering startup, signup fields, local exit/reopen, no native dialog and both
+notification dismissal paths. Existing native-dialog test expectations now use
+the in-app confirmation dialog. The existing port-3000 workspace stayed running.
+Live synthetic tenant test verified DynamoDB write/read/delete and S3 conditional
+upload, checksum completion, exact-byte download and deletion. Cross-account
+access denied; existing owner records compared unchanged; synthetic data removed.
+Frontend remains local for the owner to push to GitHub/Netlify; no production
+build was run and no frontend deployment was performed.
+
+Official references checked for this implementation:
+- https://docs.aws.amazon.com/cognito/latest/developerguide/signing-up-users-in-your-app.html
+- https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ConfirmSignUp.html
+- https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ForgotPassword.html
+- https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ConfirmForgotPassword.html
+- https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html
+- https://www.carbondesignsystem.com/building-blocks/core/components/notification/guidelines
+- https://www.w3.org/WAI/ARIA/apg/patterns/alert/
+
 ## Studio redesign, certification geometry and loading states — 9 December 2026
 
 Introduced the local ink/violet Studio stylesheet, split sign-in presentation,

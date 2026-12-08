@@ -208,8 +208,8 @@ test('preserves a variant across offline edits and rejects a stale save', async 
   expect(anotherEditor.ok()).toBe(true);
   await page.getByLabel('Full name', { exact: true }).fill('Attempted stale name');
   await expect(page.locator('.save-status')).toHaveText('Conflict');
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Use cloud draft', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Confirm your action' }).getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('Variant name');
 });
 
@@ -268,8 +268,8 @@ test('retains a photo and named revision across ZIP merge and replace', async ({
   for (const mode of ['merge', 'replace']) {
     await page.getByLabel('Choose a DDG backup ZIP').setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: backup });
     await page.getByLabel('When a record already exists').selectOption(mode);
-    page.once('dialog', confirmation => confirmation.accept());
     await page.getByRole('button', { name: 'Restore backup' }).click();
+    await page.getByRole('dialog', { name: 'Confirm your action' }).getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByText(/records restored\./)).toBeVisible();
     expect((await page.request.get(path).then(response => response.json())).name).toBe(mode === 'merge' ? 'After backup' : 'Backup test');
   }
