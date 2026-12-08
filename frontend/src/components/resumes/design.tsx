@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { type ReactNode, useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { all, api, errorText } from '../../services/api';
@@ -137,7 +138,7 @@ export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: 
       <div className="template-grid">{templates.map(preset => <button className="template-choice" aria-pressed={template === preset.id} key={preset.id} onClick={() => selectTemplate(preset.id)}>
         <TemplateThumbnail id={preset.id} /><strong>{preset.name}</strong><small>{preset.description}</small>
       </button>)}</div>
-      <button className="quiet" onClick={() => { if (confirm('Restore this template’s default formatting?')) restore(); }}><RotateCcw /> Restore template defaults</button>
+      <button className="quiet" onClick={async () => { if (await confirmAction('Restore this template’s default formatting?')) restore(); }}><RotateCcw /> Restore template defaults</button>
     </div></details>
     <details className="disclosure"><summary>Page and columns</summary><div className="detail-body">
       <div className="field-grid">
@@ -226,7 +227,7 @@ export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: 
         <span>{preset.name}</span>
         <button onClick={() => copyDesign(preset.template, preset.design, preset.sectionRules)}>Apply</button>
         <button className="quiet danger" onClick={async () => {
-          if (!confirm('Delete this saved design?')) return;
+          if (!await confirmAction('Delete this saved design?')) return;
           try { await api('/presets/' + preset.id, 'DELETE'); setPresets(presets.filter(item => item.id !== preset.id)); }
           catch (error) { setNotice(errorText(error)); }
         }}>Delete</button>

@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, X, CircleCheck } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { order, type Resume } from '../../models/resume';
 import { familyPath, type BranchDetails } from './resumeActions';
@@ -43,17 +43,17 @@ export function BranchDialog({ source, parents, close, create }: { source: Resum
 }
 
 export function Toast({ message, dismiss }: { message: string; dismiss: () => void }) {
-  const [leaving, setLeaving] = useState(false);
   const close = useRef(dismiss);
   close.current = dismiss;
   useEffect(() => {
-    const hide = setTimeout(() => setLeaving(true), 3000);
-    const remove = setTimeout(() => close.current(), 3200);
-    return () => { clearTimeout(hide); clearTimeout(remove); };
-  }, []);
-  return <div className={'toast' + (leaving ? ' leaving' : '')}>
+    const remove = setTimeout(() => close.current(), 6000);
+    return () => { clearTimeout(remove); };
+  }, [message]);
+  return <div className="toast studio-toast">
+    <CircleCheck className="toast-symbol" aria-hidden="true" />
     <span role="status" aria-live="polite" aria-atomic="true">{message}</span>
     <button className="icon" aria-label="Dismiss notification" onClick={dismiss}><X /></button>
+    <span className="toast-lifetime" aria-hidden="true" />
   </div>;
 }
 

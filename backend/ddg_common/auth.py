@@ -2,6 +2,7 @@
 
 import os
 import time
+import re
 from hmac import compare_digest
 
 
@@ -29,6 +30,12 @@ def require_owner(event: dict) -> str:
     owner = os.getenv("DDG_OWNER_SUB")
     auth_owner = os.getenv("DDG_AUTH_OWNER_SUB")
     sub = claims.get("sub")
-    if not owner or not auth_owner or not isinstance(sub, str) or not compare_digest(auth_owner.encode(), sub.encode()):
+    if not owner or not auth_owner or not isinstance(sub, str):
         raise AuthError(403, "This application is private.")
-    return owner
+    if compare_digest(auth_owner.encode(), sub.encode()):
+        return owner
+    # The gateway verifies issuer/signature/client. Never accept a workspace ID
+    # supplied in request parameters, or use an unvalidated subject in S3 keys.
+    if os.getenv("DDG_MULTI_USER") == "true" and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", sub):
+        return "tenant-" + sub
+    raise AuthError(403, "This application is private.")

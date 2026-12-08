@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Archive, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FilePlus2, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
@@ -77,8 +78,8 @@ export function Dashboard({ data }: { data: AppData }) {
     await api('/resumes/' + resume.id, 'PUT', { version: resume.version, draft: { ...draftOf(resume), archived: !resume.archived } });
     await reload(); setNotice(resume.archived ? 'Resume restored.' : 'Resume archived.');
   });
-  const removeResume = (resume: Resume) => {
-    if (confirm('Permanently delete this resume and its saved revisions, PDFs, and original files?')) void work(async () => {
+  const removeResume = async (resume: Resume) => {
+    if (await confirmAction('Permanently delete this resume and its saved revisions, PDFs, and original files?')) void work(async () => {
       await api('/resumes/' + resume.id + '?cascade=true', 'DELETE'); await reload();
     });
   };

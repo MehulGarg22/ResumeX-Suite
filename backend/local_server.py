@@ -34,7 +34,7 @@ class Workspace:
         http.repository = lambda: self.repo
         http.file_store = lambda: self.files
         os.environ.update(DDG_OWNER_SUB="ddg-development", DDG_AUTH_OWNER_SUB="ddg-development",
-                          DDG_CLIENT_ID="ddg-local", DDG_ORIGIN="http://localhost:3000")
+                          DDG_CLIENT_ID="ddg-local", DDG_ORIGIN="http://localhost:3000", DDG_MULTI_USER="false")
 
     def file_request(self, method, key, content):
         owner = "ddg-development"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useOutletContext } from 'react-router-dom';
 import { all, api, development, errorText } from '../../services/api';
 import type { Resume, Settings } from '../../models/resume';
@@ -9,6 +9,16 @@ import Footer from '../footer/footer';
 import { Dashboard } from '../resumes/Dashboard';
 import { EditorRoute } from '../resumes/Editor';
 import { LoadingScreen, Screen, type AppData } from '../resumes/WorkspaceLayout';
+
+// Keep the initial HTML loading surface mounted through authentication AND data
+// hydration. React never replaces it with a second startup animation.
+function Ready({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => { document.getElementById('ddg-boot')?.remove(); }, []);
+  return <>{children}</>;
+}
+function StartupLoading() {
+  return document.getElementById('ddg-boot') ? null : <LoadingScreen />;
+}
 
 function Workspace() {
   const { owner } = useAuth();
@@ -28,26 +38,26 @@ function Workspace() {
     try { localStorage.setItem('ddg:appearance', settings.theme); } catch { /* Storage can be unavailable in private browsing. */ }
   }, [settings]);
   if (error) return <Unavailable message={error} />;
-  if (!settings || !owner) return <LoadingScreen />;
+  if (!settings || !owner) return <StartupLoading />;
   const data: AppData = {
     owner, resumes, settings, reload: async () => setResumes(await all<Resume>('/resumes')),
     updateSettings: async next => setSettings(await api<Settings>('/settings', 'PUT', next)),
   };
-  return <Outlet context={data} />;
+  return <Ready><Outlet context={data} /></Ready>;
 }
 
 function Library() { return <Dashboard data={useOutletContext<AppData>()} />; }
 function ResumeEditor() { return <EditorRoute data={useOutletContext<AppData>()} />; }
 
 function Unavailable({ message }: { message: string }) {
-  return <Screen title="Workspace unavailable"><p className="notice error" role="alert">{message}</p>
-    <button onClick={() => location.reload()}>Retry</button></Screen>;
+  return <Ready><Screen title="Workspace unavailable"><p className="notice error" role="alert">{message}</p>
+    <button onClick={() => location.reload()}>Retry</button></Screen></Ready>;
 }
 
 function Layout() {
-  const { isLoading, error } = useAuth();
-  return <>{isLoading ? <LoadingScreen />
-    : development && error ? <Unavailable message={error} /> : <Outlet />}<Footer /></>;
+  const { isLoading, error, owner } = useAuth();
+  if (isLoading) return <StartupLoading />;
+  return <>{development && error ? <Unavailable message={error} /> : owner ? <Outlet /> : <Ready><Outlet /></Ready>}<Footer /></>;
 }
 
 export default function MyRoutes() {

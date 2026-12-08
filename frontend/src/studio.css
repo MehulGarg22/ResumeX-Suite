@@ -344,3 +344,27 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
   .loading-mark, .loading-emblem > span, .workspace-skeleton::after, .pdf-skeleton::after { animation: none; }
   .workspace-skeleton::after, .pdf-skeleton::after { display: none; }
 }
+
+/* Account entry follows the same studio language as the resume workspace. */
+.account-tabs { display: flex; gap: .3rem; padding: .3rem; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: .8rem; background: var(--subtle); }
+.account-tabs button { flex: 1; border: 0; background: transparent; font-size: .85rem; padding: .75rem .5rem; }
+.account-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+.login-form > .primary { width: 100%; justify-content: center; }
+.local-workspace { width: 100%; margin-bottom: 1rem; }
+.site-nav .account-signout span { display: inline; }
+@media (max-width: 490px) { .site-nav .account-signout { font-size: .75rem; padding: .6rem; } }
+/* Timed notifications share one accessible, dismissible presentation. */
+.notification-stack { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 10000; display: grid; gap: .75rem; width: min(26rem, calc(100vw - 2rem)); pointer-events: none; }
+.studio-toast.toast { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 10000; }
+.notification-stack .studio-toast { position: relative; inset: auto; }
+.studio-toast { position: relative; inset: auto; transform: none; display: flex; align-items: center; gap: .85rem; width: min(26rem, calc(100vw - 2rem)); max-width: 100%; padding: 1.1rem 1rem; overflow: hidden; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 16px 48px #100c2826; pointer-events: auto; animation: toast-arrive .2s ease-out; }
+.studio-toast .toast-symbol { color: var(--accent); flex-shrink: 0; width: 1.3rem; }
+.studio-toast > [role="status"] { flex: 1; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.studio-toast > .icon { flex-shrink: 0; width: 2rem; height: 2rem; border-radius: .5rem; color: var(--muted); }
+.toast-lifetime { position: absolute; inset: auto 0 0; height: 3px; background: var(--accent); transform-origin: left; animation: toast-countdown 6s linear forwards; }
+.confirmation-message { line-height: 1.7; margin: 0 0 1.5rem; }
+.confirmation-actions { display: flex; justify-content: flex-end; gap: .75rem; }
+@keyframes toast-countdown { to { transform: scaleX(0); } }
+@keyframes toast-arrive { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .studio-toast, .toast-lifetime { animation: none; } }
+@media (max-width: 490px) { .notification-stack { right: 1rem; bottom: 1rem; } }

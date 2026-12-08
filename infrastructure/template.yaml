@@ -504,9 +504,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
           - Effect: Allow
             Action:
             - s3:GetObject
@@ -514,6 +515,7 @@ Resources:
             - s3:DeleteObject
             Resource:
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/assets/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/assets/*
   DDGAssetsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -537,6 +539,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -631,9 +634,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
           - Effect: Allow
             Action:
             - s3:GetObject
@@ -641,8 +645,11 @@ Resources:
             - s3:DeleteObject
             Resource:
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/assets/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/assets/*
   DDGBackupMaintenanceFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -666,6 +673,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -760,9 +768,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
           - Effect: Allow
             Action:
             - s3:GetObject
@@ -770,6 +779,7 @@ Resources:
             - s3:DeleteObject
             Resource:
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
   DDGExportsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -793,6 +803,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -906,6 +917,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -979,9 +991,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
           - Effect: Allow
             Action:
             - s3:GetObject
@@ -989,6 +1002,7 @@ Resources:
             - s3:DeleteObject
             Resource:
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
   DDGOriginalsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1012,6 +1026,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -1106,9 +1121,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
   DDGPresetsSettingsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1132,6 +1148,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -1226,15 +1243,18 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
           - Effect: Allow
             Action:
             - s3:DeleteObject
             Resource:
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
             - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
+            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
   DDGResumesFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1258,6 +1278,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -1365,9 +1386,10 @@ Resources:
               - DDGTable
               - Arn
             Condition:
-              ForAllValues:StringEquals:
+              ForAllValues:StringLike:
                 dynamodb:LeadingKeys:
                 - Fn::Sub: USER#${DDGOwnerSub}
+                - 'USER#tenant-*'
   DDGRevisionsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1391,6 +1413,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
@@ -1490,6 +1513,7 @@ Resources:
             Ref: DDGTable
           DDG_BUCKET:
             Ref: DDGDataBucket
+          DDG_MULTI_USER: 'true'
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:

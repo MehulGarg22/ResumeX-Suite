@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { useState } from 'react';
 import { Bold, Eye, EyeOff, Italic, Link as LinkIcon, Plus, Trash2, Underline, Upload } from 'lucide-react';
 import { createPhoto, errorText } from '../../services/api';
@@ -122,8 +123,8 @@ function EntryEditor({ entry, kind, change }: { entry: Entry; kind: SectionKind;
                 if (entry.paragraphs.length - 1 + next.length > 100) { setConversionError('A maximum of 100 items is allowed. No text was changed.'); return; }
                 change({ ...entry, paragraphs: entry.paragraphs.flatMap(item => item.id === block.id ? next : [item]) }); setConversionError('');
               }}>Convert lines to bullets</button>}
-              <button className="danger quiet" onClick={() => {
-                if (confirm('Remove this paragraph? You can undo the change.')) change({ ...entry, paragraphs: entry.paragraphs.filter(item => item.id !== block.id) });
+              <button className="danger quiet" onClick={async () => {
+                if (await confirmAction('Remove this paragraph? You can undo the change.')) change({ ...entry, paragraphs: entry.paragraphs.filter(item => item.id !== block.id) });
               }}>Remove paragraph</button>
             </div>
           </div>
@@ -151,14 +152,14 @@ function SectionEditor({ section, index, design, change, remove }: { section: Se
           <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{entry.fields.title || entry.fields.organization || (section.kind === 'summary' ? 'Summary text' : 'Entry ' + (index + 1))}{entry.hidden && <span className="muted">Hidden</span>}</summary>
           <div className="detail-body">
             <EntryEditor entry={entry} kind={section.kind} change={next => change({ ...section, entries: section.entries.map(item => item.id === next.id ? next : item) })} />
-            <button className="danger quiet" onClick={() => {
-              if (confirm('Remove this entry? You can undo the change.')) change({ ...section, entries: section.entries.filter(item => item.id !== entry.id) });
+            <button className="danger quiet" onClick={async () => {
+              if (await confirmAction('Remove this entry? You can undo the change.')) change({ ...section, entries: section.entries.filter(item => item.id !== entry.id) });
             }}><Trash2 /> Remove entry</button>
           </div>
         </details>} />
       <div className="flex wrap gap">
         <button onClick={() => change({ ...section, entries: [...section.entries, newEntry()] })} disabled={section.entries.length >= 75}><Plus /> Add entry</button>
-        <button className="danger quiet" onClick={() => { if (confirm('Remove this section? You can undo the change.')) remove(); }}><Trash2 /> Remove section</button>
+        <button className="danger quiet" onClick={async () => { if (await confirmAction('Remove this section? You can undo the change.')) remove(); }}><Trash2 /> Remove section</button>
       </div>
     </div>
   </details>;

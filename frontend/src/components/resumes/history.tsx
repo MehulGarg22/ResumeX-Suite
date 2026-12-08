@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Download, FileClock } from 'lucide-react';
@@ -165,8 +166,8 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
             await api(root + '/exports/' + file.id, 'PATCH', { label: rename.text.trim() }); setRename(undefined); await load();
           })}>Save label</button>
         </div>}
-        <button className="quiet danger" disabled={busy} onClick={() => {
-          if (confirm('Permanently delete this saved PDF?')) void work(async () => { await api(root + '/exports/' + file.id, 'DELETE'); setPdf(undefined); await load(); });
+        <button className="quiet danger" disabled={busy} onClick={async () => {
+          if (await confirmAction('Permanently delete this saved PDF?')) void work(async () => { await api(root + '/exports/' + file.id, 'DELETE'); setPdf(undefined); await load(); });
         }}>Delete saved PDF</button>
       </article>)}
     </div>}
@@ -180,8 +181,8 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
             const { capturePdf } = await import('./preview');
             setPdf((await capturePdf(revision.snapshot, await photoData(revision.snapshot))).blob);
           })}>Preview revision</button>
-          <button disabled={busy} onClick={() => {
-            if (confirm('Restore this snapshot to the working draft? Saved revisions and PDFs will remain available.')) void work(async () => { await restore(revision); close(); });
+          <button disabled={busy} onClick={async () => {
+            if (await confirmAction('Restore this snapshot to the working draft? Saved revisions and PDFs will remain available.')) void work(async () => { await restore(revision); close(); });
           }}>Restore draft</button>
           <button disabled={busy} onClick={() => void work(() => branch(revision))}>Branch variant</button>
         </div>
@@ -212,8 +213,8 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
             if (blob.size !== file.size || await sha256(blob) !== file.checksum) throw new Error('The original did not match its saved checksum.');
             downloadBlob(blob, file.filename);
           })}>Download original</button>
-          <button className="quiet danger" disabled={busy} onClick={() => {
-            if (confirm('Permanently delete this original file?')) void work(async () => {
+          <button className="quiet danger" disabled={busy} onClick={async () => {
+            if (await confirmAction('Permanently delete this original file?')) void work(async () => {
               await api(originalPath + '/' + file.id, 'DELETE'); await loadOriginals();
             });
           }}>Delete original</button>
@@ -280,7 +281,7 @@ export function CopyDialog({ resumes, original, close, copy, initialSourceId }: 
       </details>;
     })}
     <button className="primary" disabled={busy || !source || !selected.length} onClick={async () => {
-      if (!source || !confirm('Apply the selected sections to this working draft?')) return;
+      if (!source || !await confirmAction('Apply the selected sections to this working draft?')) return;
       setBusy(true);
       try { await copy(source, selected); close(); } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
     }}>Copy selected sections</button>

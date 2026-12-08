@@ -7,6 +7,7 @@ type Auth = {
   owner: string | null; user: CognitoUser | null; isLoading: boolean; error: string;
   signIn: typeof auth.signIn; completeNewPassword: typeof auth.completeNewPassword;
   completeMfa: typeof auth.completeMfa; signOut: () => Promise<void>; reauthenticate: () => void;
+  openLocalWorkspace: () => Promise<void>;
 };
 const AuthContext = createContext<Auth | undefined>(undefined);
 export function useAuth() {
@@ -58,14 +59,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   return <AuthContext.Provider value={{
     owner, user, isLoading, error, reauthenticate,
+    openLocalWorkspace: async () => {
+      if (!development) return;
+      const session = await api<{ owner: string }>('/session');
+      setError(''); setOwner(session.owner);
+    },
     signIn: (email, password) => finish(auth.signIn(email, password)),
     completeNewPassword: (challenge, password, values) => finish(auth.completeNewPassword(challenge, password, values)),
     completeMfa: (challenge, code) => finish(auth.completeMfa(challenge, code)),
     signOut: async () => {
-      setOwner(null); setUser(null); setLoading(true);
-      try { await auth.signOut(owner ?? undefined); }
+      setOwner(null); setUser(null); setError('');
+      try { if (!development) await auth.signOut(owner ?? undefined); }
       catch (e) { setError(errorText(e)); }
-      finally { setLoading(false); }
     },
   }}>{children}</AuthContext.Provider>;
 }

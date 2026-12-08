@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Copy, Download, FileClock, GitBranch, Plus, Redo2, RefreshCw, Save, Undo2, Upload } from 'lucide-react';
@@ -73,7 +74,7 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
   const back = async (destination: string) => {
     if (state.dirty()) {
       try { await state.save(); }
-      catch { if (!confirm('Your changes are in this browser’s draft recovery. Leave the editor?')) return; }
+      catch { if (!await confirmAction('Your changes are in this browser’s draft recovery. Leave the editor?')) return; }
     }
     void data.reload().catch(() => undefined);
     navigate(destination);
@@ -84,7 +85,7 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
   };
   const patch = (values: Partial<Draft>) => state.change({ ...draft, ...values });
   return <>
-    <Header data={data} />
+    <Header data={data} beforeSignOut={() => state.save()} />
     <main className="editor-shell">
       <div className="editor-toolbar">
         <div className="editor-identity">
@@ -114,8 +115,8 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
         <p className={'notice' + (error || state.status === 'Conflict' ? ' error' : '')} role={error || state.status === 'Conflict' ? 'alert' : 'status'}>{state.message || error || notice}</p>
         {!development && /sign in/i.test(state.message || error) && <button onClick={reauthenticate}>Sign in again</button>}
         {state.status === 'Conflict' && <div className="flex wrap gap">
-          <button onClick={() => { if (confirm('Replace browser edits with the copy currently saved in the cloud?')) void state.resolve(false).catch(error => setError(errorText(error))); }}>Use cloud draft</button>
-          <button onClick={() => { if (confirm('Overwrite the newer cloud draft with your current browser edits?')) void state.resolve(true).catch(error => setError(errorText(error))); }}>Keep my edits</button>
+          <button onClick={async () => { if (await confirmAction('Replace browser edits with the copy currently saved in the cloud?')) void state.resolve(false).catch(error => setError(errorText(error))); }}>Use cloud draft</button>
+          <button onClick={async () => { if (await confirmAction('Overwrite the newer cloud draft with your current browser edits?')) void state.resolve(true).catch(error => setError(errorText(error))); }}>Keep my edits</button>
         </div>}
       </div>}
       <div className="mobile-tabs tabs">

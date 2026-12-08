@@ -1,3 +1,4 @@
+import { confirmAction } from './Notifications';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { useState } from 'react';
 import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from '../../services/api';
@@ -38,7 +39,7 @@ export function ImportDialog({ close, apply, existing }: {
     } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
   const accept = async () => {
-    if (replace && !confirm('Replace this resume’s content with the selected import?')) return;
+    if (replace && !await confirmAction('Replace this resume’s content with the selected import?')) return;
     if (!review) return;
     setBusy(true); setError('');
     try {
@@ -190,8 +191,8 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
     {plan && <>
       <p className="notice">{plan.backup.resumes.length} resumes, {plan.backup.revisions.length} revisions, {plan.backup.exports.length} PDFs, {plan.backup.originals.length} originals, {plan.backup.assets.length} photos, and {plan.backup.presets.length} presets verified.</p>
       <SelectField label="When a record already exists" options={[{ value: 'merge', label: 'Keep existing records' }, { value: 'replace', label: 'Replace matching drafts and settings' }]} value={mode} change={setMode} />
-      <button className="primary" disabled={busy} onClick={() => {
-        if (!confirm('Restore the verified backup with the selected collision behavior?')) return;
+      <button className="primary" disabled={busy} onClick={async () => {
+        if (!await confirmAction('Restore the verified backup with the selected collision behavior?')) return;
         void work(async () => {
           for (const [index, record] of filesOf(plan.backup).entries()) {
             setMessage('Staging verified file ' + (index + 1) + '…');
@@ -207,8 +208,8 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
         });
       }}>Restore backup</button>
     </>}
-    <button className="quiet" disabled={busy} onClick={() => {
-      if (confirm('Remove abandoned uploads older than 24 hours?')) void work(async () => {
+    <button className="quiet" disabled={busy} onClick={async () => {
+      if (await confirmAction('Remove abandoned uploads older than 24 hours?')) void work(async () => {
         const result = await api<{ removed: number }>('/maintenance/abandoned-uploads', 'POST');
         setMessage(result.removed + ' abandoned uploads removed.');
       });

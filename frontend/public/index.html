@@ -7,7 +7,8 @@
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>Dynamic Document Generation (DDG)</title>
     <style>
-      body:has(#ddg-boot){margin:0}
+      body:has(#ddg-boot){margin:0;overflow:hidden}
+      #ddg-boot{position:fixed;inset:0;z-index:9999}
       #ddg-boot{box-sizing:border-box;min-height:100dvh;display:grid;place-content:center;gap:18px;padding:24px;background:#f6f5f9;color:#211d35;font:14px/1.6 system-ui,sans-serif;text-align:center}
       #ddg-boot svg{width:44px;height:44px;margin:auto;color:#5941c9}
       #ddg-boot strong{font-size:18px;font-weight:600;letter-spacing:-.03em}
@@ -21,10 +22,10 @@
     </style>
   </head>
   <body>
-    <div id="root"><div id="ddg-boot" role="status" aria-live="polite" aria-busy="true">
+    <div id="root"></div><div id="ddg-boot" role="status" aria-live="polite" aria-busy="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
       <strong>ResumeXSuite</strong><p>Preparing your workspace</p><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-    </div></div>
+    </div>
     <noscript><style>#ddg-boot{display:none}</style><p>JavaScript is required to open ResumeXSuite.</p></noscript>
   </body>
 </html>
