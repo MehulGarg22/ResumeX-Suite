@@ -1,5 +1,34 @@
 # DDG implementation and verification
 
+## Resume tree and master management — 9 December 2026
+
+Implemented a local Tree view, safe forest construction, ancestor-preserving
+search/archive filters, track colors/chips, collapse controls, branch metadata and
+existing action menus. Shared company-branch creation preserves direct-to-master
+linkage and adds company/role/job-description fields. Editor navigation includes
+family context, parent jumps and reviewed section pulls from a refreshed master.
+
+Typecheck exit 0; Jest 3 suites / 14 tests passed (20.824 s). This batch made no
+backend Python/schema or infrastructure changes and added no cloud resources or
+paid services. No build or E2E sweep. Browser accessibility and narrow-screen
+acceptance remain unverified.
+
+## Authoring upgrade — 9 December 2026
+
+Implemented resizable editor/preview panels, simplified rich bullet authoring,
+optional details with filled/hidden counts, paste-to-bullets conversion, year-only
+dates, save confirmation toasts, shared platform pictograms, PDF link indicators,
+education containment, certification overrides and optional section item spacing.
+The ATS audit includes checklist scoring, categories, PDF text extraction and
+heuristic overlap/clipping warnings.
+
+Typecheck passed (exit 0); Jest: 3 suites, 14 tests passed; pytest: 46 passed with
+one existing dependency deprecation warning. The owner authorized the narrow
+backend legacy-contract test update for the optional schema extension. No build,
+new dependencies, infrastructure changes or AWS deployment. Browser accessibility,
+375px layout and visual PDF acceptance remain unverified. Updated backend schema
+must be deployed before using item-spacing overrides on the production frontend.
+
 ## Netlify CORS correction — 6 December 2026
 
 CloudFormation reached UPDATE_COMPLETE after adding the exact Netlify origin to

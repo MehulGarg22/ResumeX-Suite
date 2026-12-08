@@ -7,7 +7,7 @@ import { safeUrl, type Snapshot } from '../../models/resume';
 import { renderResume } from './pdf';
 
 GlobalWorkerOptions.workerSrc = process.env.PUBLIC_URL + '/pdf.worker.min.mjs';
-export type Capture = { snapshot: Snapshot; blob: Blob; pageCount: number; blankPages: number[] };
+export type Capture = { snapshot: Snapshot; blob: Blob; pageCount: number; blankPages: number[]; overlapPages?: number[]; clippedPages?: number[] };
 export async function parsePdf(blob: Blob) {
   return getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, useSystemFonts: true }).promise;
 }
@@ -16,12 +16,23 @@ export async function capturePdf(snapshot: Snapshot, photo?: string): Promise<Ca
   const pdf = await parsePdf(blob);
   try {
     const blankPages: number[] = [];
+    const overlapPages: number[] = [];
+    const clippedPages: number[] = [];
     for (let index = 1; index <= pdf.numPages; index++) {
       const page = await pdf.getPage(index);
       const text = await page.getTextContent();
       if (!text.items.some(item => 'str' in item && item.str.trim() && !/^\d+\s*\/\s*\d+$/.test(item.str))) blankPages.push(index);
+      const viewport = page.getViewport({ scale: 1 });
+      const boxes = text.items.filter(item => 'str' in item && item.str.trim()).flatMap(item => {
+        if (!('str' in item) || !item.transform) return [];
+        const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        return [{ x, y, width: item.width, text: item.str }];
+      });
+      if (boxes.some(box => box.x < -.5 || box.x + box.width > viewport.width + .5 || box.y < 0 || box.y > viewport.height + .5)) clippedPages.push(index);
+      if (boxes.some((box, i) => boxes.slice(i + 1).some(next => Math.abs(box.y - next.y) < 1 &&
+        Math.min(box.x + box.width, next.x + next.width) - Math.max(box.x, next.x) > 1))) overlapPages.push(index);
     }
-    return { snapshot, blob, pageCount: pdf.numPages, blankPages };
+    return { snapshot, blob, pageCount: pdf.numPages, blankPages, overlapPages, clippedPages };
   } finally { await pdf.destroy(); }
 }
 export function usePreview(snapshot: Snapshot, photo?: string, photoReady = true) {

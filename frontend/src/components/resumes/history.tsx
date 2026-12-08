@@ -237,20 +237,29 @@ export function RevisionDialog({ close, save }: { close: () => void; save: (name
     {error && <p className="notice error" role="alert">{error}</p>}
   </Dialog>;
 }
-export function CopyDialog({ resumes, original, close, copy }: {
-  resumes: Resume[]; original: Snapshot; close: () => void; copy: (source: Resume, selected: string[]) => Promise<void>;
+export function CopyDialog({ resumes, original, close, copy, initialSourceId }: {
+  resumes: Resume[]; original: Snapshot; close: () => void; copy: (source: Resume, selected: string[]) => Promise<void>; initialSourceId?: string;
 }) {
-  const [source, setSource] = useState<Resume>();
+  const [source, setSource] = useState<Resume | undefined>(() => resumes.find(resume => resume.id === initialSourceId));
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!initialSourceId) return;
+    let active = true;
+    setBusy(true); setError('');
+    api<Resume>('/resumes/' + initialSourceId).then(resume => { if (active) setSource(resume); })
+      .catch(error => { if (active) { setSource(undefined); setError(errorText(error)); } })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [initialSourceId]);
   return <Dialog title="Review sections to copy" close={close} wide>
-    <label className="field">Source resume<select value={source?.id ?? ''} onChange={event => {
+    <label className="field">Source resume<select value={source?.id ?? ''} disabled={busy} onChange={event => {
       setSource(resumes.find(item => item.id === event.target.value)); setSelected([]);
     }}><option value="">Choose a source</option>{resumes.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
     {source?.snapshot.content.sections.map(section => {
       const existing = original.content.sections.find(item => item.id === section.id);
-      return <details className="nested" key={section.id}><summary>{section.title} <span className="muted">{existing ? 'Replaces matching section' : 'Adds a section'}</span></summary>
+      return <details className="nested" key={section.id} open={initialSourceId ? true : undefined}><summary>{section.title} <span className="muted">{existing ? 'Replaces matching section' : 'Adds a section'}</span></summary>
         <div className="detail-body">
           <Toggle name="Include section" checked={selected.includes(section.id)} change={enabled => setSelected(items => enabled ? [...items, section.id] : items.filter(item => item !== section.id))} />
           <div className="comparison"><div><strong>Current</strong><pre>{inspect(existing)}</pre></div><div><strong>Source</strong><pre>{inspect(section)}</pre></div></div>

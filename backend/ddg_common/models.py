@@ -115,6 +115,7 @@ class SectionDesign(Model):
     italic: bool | None = Field(None, exclude_if=lambda value: value is None)
     caps: bool | None = Field(None, exclude_if=lambda value: value is None)
     spacing: float | None = Field(None, ge=0, le=36, exclude_if=lambda value: value is None)
+    entrySpacing: float | None = Field(None, ge=0, le=32, exclude_if=lambda value: value is None)
     divider: bool | None = Field(None, exclude_if=lambda value: value is None)
     bullets: Bullets | None = Field(None, exclude_if=lambda value: value is None)
     datePosition: Position | None = Field(None, exclude_if=lambda value: value is None)

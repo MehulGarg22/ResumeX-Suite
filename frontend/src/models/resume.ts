@@ -44,7 +44,7 @@ export const designSchema = z.object({
   divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), entryLayout: z.enum(entryLayouts),
 });
 export const sectionDesignSchema = typography.pick({ align: true, size: true, weight: true, italic: true, caps: true })
-  .extend({ spacing: length(36), divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), dateFormat: z.enum(dateFormats), entryLayout: z.enum(entryLayouts) }).partial();
+  .extend({ spacing: length(36), entrySpacing: length(32), divider: z.boolean(), bullets: z.enum(bulletStyles), datePosition: z.enum(datePositions), dateFormat: z.enum(dateFormats), entryLayout: z.enum(entryLayouts) }).partial();
 export const spanSchema = z.object({ text: field, bold: z.boolean(), italic: z.boolean(), underline: z.boolean(), href: short });
 export const paragraphSchema = z.object({ id: identifier, kind: z.enum(['paragraph', 'bullet']), spans: z.array(spanSchema).max(20) });
 export const entrySchema = z.object({ id: identifier, hidden: z.boolean(), hiddenFields, fields, paragraphs: z.array(paragraphSchema).max(100) });

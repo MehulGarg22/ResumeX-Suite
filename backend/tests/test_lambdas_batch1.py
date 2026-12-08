@@ -14,7 +14,24 @@ BACKEND = Path(__file__).resolve().parents[1]
 def test_model_contract_matches_the_live_portal():
     for name, legacy in vars(legacy_models).items():
         if isinstance(legacy, type) and issubclass(legacy, legacy_models.Model):
-            assert getattr(models, name).model_json_schema() == legacy.model_json_schema()
+            schema = getattr(models, name).model_json_schema()
+            # The sole intentional extension is optional section item spacing.
+            # Every pre-existing field must still match the frozen portal schema.
+            for definition in [schema, *schema.get("$defs", {}).values()]:
+                if definition.get("title") == "SectionDesign":
+                    extension = definition["properties"].pop("entrySpacing")
+                    assert extension["anyOf"] == [
+                        {"maximum": 32, "minimum": 0, "type": "number"}, {"type": "null"}
+                    ]
+                    assert extension["default"] is None
+                    assert "entrySpacing" not in definition.get("required", [])
+            assert schema == legacy.model_json_schema()
+    assert models.serialize(models.SectionDesign()) == {}
+    for value in (0, 12.5, 32):
+        assert models.serialize(models.SectionDesign(entrySpacing=value)) == {"entrySpacing": value}
+    for value in (-1, 32.1, float("nan")):
+        with pytest.raises(ValidationError):
+            models.SectionDesign(entrySpacing=value)
     assert models.serialize(models.Draft.model_validate(draft())) == draft()
     with pytest.raises(ValidationError):
         models.Draft.model_validate({**draft(), "notes": "x" * 4001})

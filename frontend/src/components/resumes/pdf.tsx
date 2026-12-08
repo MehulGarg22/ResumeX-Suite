@@ -2,6 +2,7 @@ import { Document, Font, Image, Link, Page, Path, Svg, Text, View, pdf } from '@
 import { Children, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, type TemplateId, safeUrl } from '../../models/resume';
 import { dateLabel, defaultDateFormat, displayField, entryFields, hasEntry, hasSection, personalFields } from './fields';
+import { linkPlatform, platformPaths } from './linkPlatforms';
 
 import inter400Normal from '../../fonts/inter/inter-latin-400-normal.woff';
 import inter400Italic from '../../fonts/inter/inter-latin-400-italic.woff';
@@ -114,9 +115,9 @@ function ContactRow({ items, design }: { items: Contact[]; design: Design }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: design.header.align === 'center' ? 'center' : 'flex-start', columnGap: 10, rowGap: 3 }}>
     {items.map((item, index) => <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
       {design.header.icons && <Svg width={9} height={9} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
-        <Path d={contactIcon[item.icon]} fill="none" stroke={design.colors.secondary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={item.icon === 'link' ? platformPaths[linkPlatform(item.href, item.label)] : contactIcon[item.icon]} fill="none" stroke={design.colors.secondary} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>}
-      <Styled design={design} role="secondary" style={{ flexShrink: 1 }}>{contactLink(item, design, item.label)}</Styled>
+      <Styled design={design} role="secondary" style={{ flexShrink: 1 }}>{contactLink(item, design, item.label)}{' '}</Styled>
     </View>)}
   </View>;
 }
@@ -138,11 +139,6 @@ function Header({ snapshot, photo, repeat }: { snapshot: Snapshot; photo?: strin
   if (repeat) return <Styled design={design} role="secondary" style={{ marginBottom: design.spacing.heading }}>{value('name')}</Styled>;
   const showPhoto = photo && !content.hiddenFields.includes('photo') && design.header.photo !== 'none';
   const align = design.header.align === 'center' ? { textAlign: 'center' as const } : undefined;
-  const contactText = (item: typeof contact[number]) => {
-    const label = (design.header.icons ? (item.icon === 'email' ? '@ ' : '· ') : '') + item.label;
-    return safeUrl(item.href) || /^(mailto:|tel:)/.test(item.href)
-      ? <Link src={item.href} style={{ color: design.colors.link }}>{label}</Link> : label;
-  };
   if (!showPhoto && !value('name') && !value('headline') && !contact.length) return null;
   return <View style={{ flexDirection: design.header.photo === 'left' ? 'row-reverse' : 'row', gap: 12, marginBottom: design.spacing.header }}>
     <View style={{ flex: 1 }}>
@@ -152,14 +148,20 @@ function Header({ snapshot, photo, repeat }: { snapshot: Snapshot; photo?: strin
         <ContactRow items={[location, relocation, phone, email, address].filter(item => item.label)} design={design} />
         <ContactRow items={[link('portfolio', value('portfolio')), linkedin, ...customLinks, github].filter(item => item.label)} design={design} />
       </View> : design.header.contact === 'multiple'
-        ? contact.map((item, index) => <Styled key={index} design={design} role="secondary" style={align}>{contactText(item)}</Styled>)
-        : <Styled design={design} role="secondary" style={align}>{contact.map((item, index) => <Text key={index}>{index > 0 && '  ·  '}{contactText(item)}</Text>)}</Styled>)}
+        ? <View style={{ gap: 3 }}>{contact.map((item, index) => <ContactRow key={index} items={[item]} design={design} />)}</View>
+        : <ContactRow items={contact} design={design} />)}
     </View>
     {showPhoto && <Image src={{ uri: photo, method: 'GET', headers: {}, body: undefined }} style={{ width: 56, height: 56, objectFit: 'cover' }} />}
   </View>;
 }
 
 type Block = { content: ReactNode; keep?: boolean; margin?: number; split?: () => Block[] };
+
+function ExternalLinkMark({ href, color }: { href: string; color: string }) {
+  return <Link src={href} style={{ marginLeft: 3, marginTop: 2, flexShrink: 0 }}>
+    <Svg width={8} height={8} viewBox="0 0 24 24"><Path d="M14 3h7v7 M21 3 10 14 M10 3H3v18h18v-7" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+  </Link>;
+}
 
 function midpoint(value: string) {
   const middle = Math.floor(value.length / 2);
@@ -204,7 +206,8 @@ function entryBlocks(entry: Entry, section: Section, design: Design, template: T
   const organization = get('organization');
   const dateFormat = section.design.dateFormat ?? defaultDateFormat(section, design, template);
   const end = get('current') === 'true' ? 'Present' : get('noExpiry') === 'true' ? 'No expiry' : dateLabel(get('end'), dateFormat);
-  const grade = compact && section.kind === 'education' ? get('grades') : '';
+  const education = section.kind === 'education';
+  const grade = education ? get('grades') : '';
   const details = [
     [dateLabel(get('start'), dateFormat), end].filter(Boolean).join(compact ? ' - ' : ' – '),
     get('location'), grade,
@@ -214,34 +217,35 @@ function entryBlocks(entry: Entry, section: Section, design: Design, template: T
   const mark = bullet[section.design.bullets ?? design.bullets];
   const blocks: Block[] = [];
   const groupedSkill = compact && section.kind === 'skills' && section.mode !== 'list' && title && get('items');
-  const projectLink = compact && section.kind === 'projects' && title ? ['website', 'repository'].find(key => safeUrl(get(key))) : undefined;
-  const organizationFirst = compact && (section.kind === 'experience' || section.kind === 'education');
+  const projectLink = ['projects', 'certifications'].includes(section.kind) && title ? ['website', 'repository'].find(key => safeUrl(get(key))) : undefined;
+  const organizationFirst = education || (compact && section.kind === 'experience');
   const [primary, secondary] = organizationFirst ? [organization, title] : [title, organization];
-  const entryTitle = layout === 'inline' ? [primary, secondary].filter(Boolean).join(' · ') : primary || secondary;
+  const entryTitle = education ? primary || secondary : layout === 'inline' ? [primary, secondary].filter(Boolean).join(' · ') : primary || secondary;
   if (groupedSkill) {
     blocks.push({ content: <Styled role="body" design={design}>
       <Text style={{ fontWeight: 700 }}>{title}</Text>
       {' - '}{get('items').split(/\n|,/).map(item => item.trim()).filter(Boolean).join(', ')}
     </Styled> });
   } else if (title || organization || details) {
-    blocks.push({ keep: true, content: <View style={{ flexDirection: position === 'right' ? 'row' : 'column', gap: 3 }}>
-      <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        {(title || organization) && <Styled role="title" design={design}>
-          {organizationFirst && layout === 'inline' && primary && secondary
+    blocks.push({ keep: true, content: <View style={{ flexDirection: position === 'right' ? 'row' : 'column', alignItems: position === 'right' ? 'flex-start' : 'stretch', gap: 3 }}>
+      <View style={position === 'right' ? { flex: 1, minWidth: 0, paddingRight: 10 } : { minWidth: 0 }}>
+        {(title || organization) && <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}><Styled role="title" design={design} style={{ flexShrink: 1, minWidth: 0 }}>
+          {section.kind === 'certifications' && mark ? mark + ' ' : ''}
+          {organizationFirst && !education && layout === 'inline' && primary && secondary
             ? <>{primary}<Text style={{ fontWeight: design.type.body.weight }}>, {secondary}</Text></>
             : projectLink ? <Link src={get(projectLink)} style={{ color: design.colors.link, textDecoration: 'none' }}>{entryTitle}</Link> : entryTitle}
           {position === 'inline' && details && <Text style={textStyle(design, 'secondary')}>  {details}</Text>}
-        </Styled>}
-        {layout === 'stacked' && primary && secondary && <Styled role="secondary" design={design}>{secondary}</Styled>}
+        </Styled>{projectLink && <ExternalLinkMark href={get(projectLink)} color={design.colors.link} />}</View>}
+        {(education || layout === 'stacked') && primary && secondary && <Styled role="secondary" design={design}>{[secondary, education ? get('specialization') : ''].filter(Boolean).join(' · ')}</Styled>}
         {(position === 'below' || (position === 'inline' && !title && !organization)) && details && <Styled role="secondary" design={design}>{details}</Styled>}
       </View>
-      {position === 'right' && details && <Styled role="secondary" design={design} style={{ maxWidth: '42%', textAlign: 'right' }}>{details}</Styled>}
+      {position === 'right' && details && <Styled role="secondary" design={design} style={{ flexShrink: 0, maxWidth: '40%', textAlign: 'right' }}>{details}</Styled>}
     </View> });
   }
   for (const [key, label, type] of entryFields(section.kind)) {
     const value = get(key);
     if (!value || ['title', 'organization', 'start', 'end', 'location', 'current', 'noExpiry'].includes(key)
-      || (key === 'items' && groupedSkill) || (key === 'grades' && grade) || key === projectLink) continue;
+      || (key === 'items' && groupedSkill) || (key === 'grades' && grade) || (key === 'specialization' && education && primary && secondary) || key === projectLink) continue;
     if (key === 'items') {
       const items = value.split(/\n|,/).map(item => item.trim()).filter(Boolean);
       (section.mode === 'list' ? items : [items.join(section.mode === 'grouped' ? '  ·  ' : ', ')]).forEach(item => blocks.push(
@@ -260,7 +264,7 @@ function entryBlocks(entry: Entry, section: Section, design: Design, template: T
     blocks.push(richBlock(design, paragraph.spans, isBullet ? mark : '', isBullet ? design.spacing.bullet : design.spacing.paragraph, compact));
   }
   if (blocks.length) {
-    blocks[0].margin = design.spacing.entry;
+    blocks[0].margin = section.design.entrySpacing ?? design.spacing.entry;
     blocks[blocks.length - 1].keep = false;
   }
   return blocks;
@@ -269,7 +273,7 @@ function sectionBlocks(section: Section, design: Design, template: TemplateId): 
   const compact = template === 'compact-professional';
   const accent = section.design.divider ?? design.divider;
   const entries = section.entries.filter(hasEntry);
-  const inlineCertifications = compact && section.kind === 'certifications' && entries.every(entry =>
+  const inlineCertifications = section.kind === 'certifications' && (section.design.entryLayout ?? design.entryLayout) === 'inline' && entries.every(entry =>
     displayField(entry, 'title') && !Object.keys(entry.fields).some(key => !['title', 'website'].includes(key) && displayField(entry, key)) &&
     !entry.paragraphs.some(paragraph => paragraph.spans.some(span => span.text.trim())));
   return [{
@@ -278,12 +282,12 @@ function sectionBlocks(section: Section, design: Design, template: TemplateId): 
       <Styled role="heading" design={design} heading={section.design} style={{ paddingBottom: design.spacing.heading, borderLeftColor: design.colors.accent, borderLeftWidth: accent && !compact ? 1.5 : 0, paddingLeft: accent && !compact ? 4 : 0 }}>{section.title}</Styled>
     </View>,
   }, ...(inlineCertifications ? [{
-    margin: design.spacing.entry, content: <Styled role="body" design={design}>
-      {entries.map((entry, index) => <Text key={entry.id}>
-        {index > 0 && '   •   '}
+    margin: section.design.entrySpacing ?? design.spacing.entry, content: <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: section.design.entrySpacing ?? design.spacing.entry, rowGap: section.design.entrySpacing ?? design.spacing.entry }}>
+      {entries.map((entry, index) => <View key={entry.id} style={{ flexDirection: 'row', maxWidth: '100%' }}><Styled role="body" design={design} style={{ flexShrink: 1 }}>
+        {index > 0 ? (bullet[section.design.bullets ?? design.bullets] ? ' ' + bullet[section.design.bullets ?? design.bullets] + ' ' : ' ') : ''}
         {contactLink({ label: displayField(entry, 'title'), href: displayField(entry, 'website'), icon: 'link' }, design, displayField(entry, 'title'))}
-      </Text>)}
-    </Styled>,
+        {' '}</Styled>{safeUrl(displayField(entry, 'website')) && <ExternalLinkMark href={displayField(entry, 'website')} color={design.colors.link} />}</View>)}
+    </View>,
   }] : entries.flatMap(entry => entryBlocks(entry, section, design, template)))];
 }
 const blockView = (block: Block, index: number) => <View key={index} minPresenceAhead={block.keep ? 16 : 0} style={{ paddingTop: block.margin ?? 0 }}>{block.content}</View>;
@@ -365,7 +369,8 @@ export async function renderResume(snapshot: Snapshot, photo?: string) {
     || Boolean(photo && !content.hiddenFields.includes('photo') && design.header.photo !== 'none');
   const batches = groups(content.sections, hasHeader);
   const page = pageStyle(design);
-  const metadata = { title: content.hiddenFields.includes('name') ? 'Resume' : content.personal.name || 'Resume' };
+  const author = content.hiddenFields.includes('name') ? '' : content.personal.name?.trim() || '';
+  const metadata = { title: author ? author + ' — Resume' : 'Resume', author, subject: 'Professional resume', creator: 'ResumeXSuite' };
   if (design.columns === 1) {
     return pdf(<Document {...metadata}>{batches.map((batch, index) => <Page key={index} size={design.size} style={page}>
       {index === 0 && header}

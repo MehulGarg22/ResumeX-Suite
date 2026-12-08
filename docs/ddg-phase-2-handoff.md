@@ -1,5 +1,50 @@
 # DDG Phase 2 handoff
 
+## Resume library tree — 9 December 2026
+
+Added a client-only Tree view, persisted in localStorage separately from the
+unchanged grid/list settings enum. The forest builder keeps orphaned records
+reachable and deterministically breaks malformed cycles. Search and archive
+filtering retain ancestors as context; track chips, expand/collapse, group colors,
+branch/PDF metadata and existing actions are available without new API routes.
+Indentation is capped for narrow viewports while explicit depth preserves context.
+
+Dashboard and Editor share the company-branch dialog with suggested names, company,
+role, optional job description and a master selector. Creation remains one level
+under existing masters; multi-level branch creation is intentionally not enabled.
+Existing nested data can still be displayed. The editor family switcher and parent
+jump preserve save-before-navigation. Sync from Master refreshes the preselected
+parent and uses the existing reviewed/versioned section-copy endpoint.
+
+Verification: typecheck exit 0; Jest 3 suites / 14 tests passed (20.824 s).
+No backend Python, schema, AWS infrastructure or service changes in this batch;
+no backend deployment is required for these tree-management changes. No build,
+dependency installation or E2E sweep was run. Browser accessibility and 375px
+visual acceptance remain unverified.
+
+## Authoring and ATS upgrade — 9 December 2026
+
+Added a persisted 30–68% pointer/keyboard splitter, direct single-span bullet
+editing, advanced multi-span controls, optional field disclosures, formatting-safe
+paste conversion, year-only dates, explicit save/revision/copy/design toasts,
+shared local platform pictograms, linked PDF title indicators, education row
+containment, certification layout/bullet fixes and per-section item spacing.
+Checks now show a heuristic client-side ATS score/category audit, actual PDF.js
+text extraction, and potential text overlap/clipping diagnostics. These diagnostics
+are not a guarantee of employer ATS parsing or a substitute for visual PDF review.
+
+`entrySpacing` is optional (0–32 pt) in both Zod and Pydantic. Existing snapshots
+remain valid. Deploy the updated backend before publishing a frontend that saves
+this field; an older backend rejects unknown fields. A running local backend also
+needs restarting after exporting any in-memory workspace data to a backup.
+
+Verification: typecheck exit 0; 3 frontend suites / 14 tests passed; backend pytest
+46 passed, one pre-existing Starlette/httpx deprecation warning. The authorized
+legacy contract-test adjustment checks only the new optional field separately,
+including bounds and omitted defaults; every legacy field still matches exactly.
+No production build, dependency installation, E2E sweep or AWS change was run.
+Browser/mobile acceptance and visual PDF verification remain unperformed.
+
 ## Netlify API access — 6 December 2026
 
 Resolved the post-login CORS failure by deploying DDGFrontendOrigin for the exact

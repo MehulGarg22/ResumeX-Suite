@@ -31,6 +31,7 @@ export const defaultDateFormat = (section: Section, design: Design, template: Te
   template === 'compact-professional' && section.kind === 'education' ? 'year' : design.dateFormat;
 
 export function dateLabel(value: string, format: string) {
+  if (/^\d{4}$/.test(value)) return value;
   if (!/^\d{4}-\d{2}$/.test(value)) return value;
   const [year, month] = value.split('-').map(Number);
   if (month < 1 || month > 12) return value;
@@ -38,4 +39,10 @@ export function dateLabel(value: string, format: string) {
   if (format === 'numeric') return String(month).padStart(2, '0') + '/' + year;
   const date = new Date(Date.UTC(year, month - 1));
   return new Intl.DateTimeFormat('en', { month: format === 'long' ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+// A year denotes its full interval: 2022-08 -> 2022 is not a reversed range.
+export function reversedDates(start: string, end: string) {
+  if (!/^\d{4}(-\d{2})?$/.test(start) || !/^\d{4}(-\d{2})?$/.test(end)) return false;
+  return (start.length === 4 ? start + '-01' : start) > (end.length === 4 ? end + '-12' : end);
 }

@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, CloudDownload, Download, FileClock, FilePlus2, FileText, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FilePlus2, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
 import { all, api, ApiError, downloadBlob, errorText, fileDownload, uploadOriginal } from '../../services/api';
 import { TemplateThumbnail } from './design';
 import { HistoryDialog } from './history';
 import { draftOf, type Export, type Resume, type TemplateId } from '../../models/resume';
 import { newDraft, templateFor, templates } from './templates';
 import { BackupDialog, ImportDialog } from './transfer';
-import { Dialog, SelectField, TextField } from './ui';
+import { BranchDialog, Dialog, SelectField, TextField } from './ui';
 import { Header, type AppData } from './WorkspaceLayout';
-import { createResume, editableCopy } from './resumeActions';
+import { companyBranch, createResume, editableCopy, familyPath, resumeForest, type ResumeNode } from './resumeActions';
 
 const formatDate = (time: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(time));
 export function Dashboard({ data }: { data: AppData }) {
@@ -27,6 +27,16 @@ export function Dashboard({ data }: { data: AppData }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [tree, setTree] = useState(() => { try { return localStorage.getItem('ddg:dashboard:view') === 'tree'; } catch { return false; } });
+  const [track, setTrack] = useState('all');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [branch, setBranch] = useState<Resume>();
+  const changeView = (value: 'tree' | 'grid' | 'list') => {
+    const isTree = value === 'tree';
+    setTree(isTree);
+    try { localStorage.setItem('ddg:dashboard:view', value); } catch { /* Storage is optional in private browsing. */ }
+    if (!isTree) void work(() => updateSettings({ ...settings, layout: value }));
+  };
   useEffect(() => {
     let alive = true;
     all<Export>('/backup/exports').then(result => {
@@ -39,8 +49,89 @@ export function Dashboard({ data }: { data: AppData }) {
     try { await action(); } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
   };
   const open = (resume: Resume) => navigate('/resume/' + resume.id);
-  const rows = resumes.filter(resume => resume.archived === archived && [resume.name, resume.targetCompany, resume.targetRole].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  rows.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'created' ? b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt));
+  const compare = (a: Resume, b: Resume) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'created' ? b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt);
+  const forest = resumeForest(resumes, compare);
+  const rootFor = new Map<string, string>();
+  const parentFor = new Map<string, Resume>();
+  const descendants = new Map<string, number>();
+  const indexFamily = (node: ResumeNode, root: string): number => {
+    rootFor.set(node.resume.id, root);
+    const count = node.children.reduce((total, child) => { parentFor.set(child.resume.id, node.resume); return total + 1 + indexFamily(child, root); }, 0);
+    descendants.set(node.resume.id, count); return count;
+  };
+  forest.forEach(root => indexFamily(root, root.resume.id));
+  const search = query.trim().toLowerCase();
+  const activeTrack = tree && forest.some(node => node.resume.id === track) ? track : 'all';
+  const rows = resumes.filter(resume => resume.archived === archived && (activeTrack === 'all' || rootFor.get(resume.id) === activeTrack) &&
+    [...familyPath(resume, resumes).map(item => item.name), resume.targetCompany, resume.targetRole].join(' ').toLowerCase().includes(search)).sort(compare);
+  const matches = new Set(rows.map(resume => resume.id));
+  const prune = (nodes: ResumeNode[]): ResumeNode[] => nodes.flatMap(node => {
+    const children = prune(node.children);
+    return matches.has(node.resume.id) || children.length ? [{ ...node, children }] : [];
+  });
+  const visibleTree = prune(forest);
+  const toneFor = (resume: Resume) => /full[\s-]*stack/i.test(resume.name) ? 0 : /back[\s-]*end/i.test(resume.name) ? 1 : /front[\s-]*end/i.test(resume.name) ? 4 :
+    Array.from(resume.id).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 6, 0);
+  const archiveResume = (resume: Resume) => void work(async () => {
+    await api('/resumes/' + resume.id, 'PUT', { version: resume.version, draft: { ...draftOf(resume), archived: !resume.archived } });
+    await reload(); setNotice(resume.archived ? 'Resume restored.' : 'Resume archived.');
+  });
+  const removeResume = (resume: Resume) => {
+    if (confirm('Permanently delete this resume and its saved revisions, PDFs, and original files?')) void work(async () => {
+      await api('/resumes/' + resume.id + '?cascade=true', 'DELETE'); await reload();
+    });
+  };
+  const actions = (resume: Resume, inTree = false) => {
+    const latest = files.find(file => file.resumeId === resume.id);
+    return <div className={inTree ? 'tree-actions' : 'card-actions'}>
+      {inTree && <button onClick={() => open(resume)} aria-label={'Open ' + resume.name}>Open</button>}
+      <button className="icon" aria-label={'View history for ' + resume.name} title="History" onClick={() => setHistory(resume)}><FileClock /></button>
+      <button className="icon" aria-label={'Download latest PDF for ' + resume.name} title="Download latest PDF" disabled={busy || !latest} onClick={() => void work(async () => {
+        if (latest) downloadBlob(await fileDownload('/resumes/' + resume.id + '/exports/' + latest.id + '/download'), latest.filename);
+      })}><Download /></button>
+      {inTree && resume.masterId && <button className="quiet" onClick={() => setEdit({ kind: 'duplicate', resume, name: resume.name + ' copy' })}>Duplicate</button>}
+      <details className="card-menu"><summary aria-label={'More actions for ' + resume.name}>More</summary>
+        <div className="menu-popup">
+          <button onClick={() => setEdit({ kind: 'rename', resume, name: resume.name })}>Rename</button>
+          <button onClick={() => setEdit({ kind: 'duplicate', resume, name: resume.name + ' copy' })}>Duplicate</button>
+          {!resume.masterId && <button onClick={() => setBranch(resume)}><GitBranch /> Branch for company</button>}
+          <button disabled={busy} onClick={() => archiveResume(resume)}><Archive />{resume.archived ? 'Restore' : 'Archive'}</button>
+          <button className="danger" disabled={busy || resumes.some(item => item.masterId === resume.id)} title={resumes.some(item => item.masterId === resume.id) ? 'Delete associated branches first.' : undefined} onClick={() => removeResume(resume)}>Delete</button>
+        </div>
+      </details>
+    </div>;
+  };
+  const treeNode = (node: ResumeNode, depth: number, root: Resume): ReactNode => {
+    const { resume } = node;
+    const parent = parentFor.get(resume.id);
+    const expanded = Boolean(search) || !collapsed.has(resume.id);
+    const context = !matches.has(resume.id);
+    const latest = files.find(file => file.resumeId === resume.id);
+    return <li key={resume.id} className="tree-node" style={{ '--tree-depth': Math.min(depth, 3) } as CSSProperties}>
+      <article className={'tree-row' + (depth ? ' tree-branch-row' : '') + (context ? ' tree-context' : '')} data-form-tone={toneFor(root)}>
+        <div className="tree-heading">
+          {node.children.length ? <button className="icon tree-toggle" aria-label={(expanded ? 'Collapse ' : 'Expand ') + resume.name} aria-expanded={expanded} aria-controls={'tree-children-' + resume.id} disabled={Boolean(search)} onClick={() => setCollapsed(previous => {
+            const next = new Set(previous); if (next.has(resume.id)) next.delete(resume.id); else next.add(resume.id); return next;
+          })}>{expanded ? <ChevronDown /> : <ChevronRight />}</button> : <span className="tree-leaf" aria-hidden="true"><GitBranch /></span>}
+          <div className="tree-node-copy">
+            <button className="tree-title quiet" onClick={() => open(resume)}>{resume.name}</button>
+            <div className="tree-badges">
+              <span className="track-badge">{resume.masterId ? parent ? 'Company branch' : 'Standalone' : 'Master'}</span>
+              {Boolean(descendants.get(resume.id)) && <span className="tree-meta-pill">{descendants.get(resume.id)} branches</span>}
+              {resume.targetCompany && <span className="company-pill">{resume.targetCompany}</span>}
+              {resume.archived && <span className="tree-meta-pill">Archived</span>}
+              {context && <span className="tree-meta-pill">Context · {resume.archived ? 'Archived' : 'Active'}</span>}
+              {latest && <span className="tree-meta-pill">PDF · {formatDate(latest.createdAt)}</span>}
+            </div>
+            <p className="tree-role">{resume.targetRole || (resume.masterId ? 'Ready to tailor for a role' : 'Reusable profile master')}</p>
+            <small className="muted">{parent ? 'Master · ' + parent.name + ' · ' : resume.masterId ? 'Parent unavailable · ' : ''}{templateFor(resume.snapshot.template).name} · Edited {formatDate(resume.updatedAt)}{depth > 1 ? ' · Depth ' + depth : ''}</small>
+          </div>
+        </div>
+        <div className="tree-node-tools">{!resume.masterId && <button className="primary" onClick={() => setBranch(resume)}><Plus /> Branch for company</button>}{actions(resume, true)}</div>
+      </article>
+      {node.children.length > 0 && <ul id={'tree-children-' + resume.id} className="tree-children" hidden={!expanded}>{node.children.map(child => treeNode(child, depth + 1, root))}</ul>}
+    </li>;
+  };
   return <><Header data={data} /><main className="dashboard">
     <section className="dashboard-intro">
       <div><h1>Your resumes</h1><p className="muted">Create a master resume and tailor copies for individual roles.</p></div>
@@ -61,18 +152,25 @@ export function Dashboard({ data }: { data: AppData }) {
             <option value="updated">Last modified</option><option value="created">Recently created</option><option value="name">Name A–Z</option>
           </select>
           <div className="view-buttons">
-            <button className="icon" aria-label="Card view" aria-pressed={settings.layout === 'grid'} onClick={() => void work(() => updateSettings({ ...settings, layout: 'grid' }))}><LayoutGrid /></button>
-            <button className="icon" aria-label="List view" aria-pressed={settings.layout === 'list'} onClick={() => void work(() => updateSettings({ ...settings, layout: 'list' }))}><List /></button>
+            <button className="icon" aria-label="Card view" aria-pressed={!tree && settings.layout === 'grid'} onClick={() => changeView('grid')}><LayoutGrid /></button>
+            <button className="icon" aria-label="List view" aria-pressed={!tree && settings.layout === 'list'} onClick={() => changeView('list')}><List /></button>
+            <button className="icon" aria-label="Tree view" aria-pressed={tree} onClick={() => changeView('tree')}><GitBranch /></button>
           </div>
         </div>
       </div>
+      {tree && <div className="tree-library-tools">
+        <div className="track-filters" role="group" aria-label="Profile track filters"><button aria-pressed={activeTrack === 'all'} onClick={() => setTrack('all')}>All Masters</button>
+          {forest.map(({ resume }) => <button key={resume.id} className="track-filter" data-form-tone={toneFor(resume)} aria-pressed={activeTrack === resume.id} onClick={() => setTrack(resume.id)}>{resume.name}</button>)}
+        </div>
+        <div className="flex wrap gap"><button onClick={() => setCollapsed(new Set())}>Expand all</button><button disabled={Boolean(search)} onClick={() => setCollapsed(new Set(resumes.map(item => item.id)))}>Collapse all</button><small className="muted">{rows.length} matching {rows.length === 1 ? 'resume' : 'resumes'}{search ? ' · matching ancestor paths expanded' : ''}</small></div>
+      </div>}
       {error && !edit && <p className="notice error" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       {rows.length === 0 ? <section className="empty-library">
         <div className="empty-icon"><FileText /></div>
         <h2>{query ? 'No matching resumes' : archived ? 'No archived resumes' : 'Start your first resume'}</h2>
         {!query && !archived && <button onClick={() => { setName(''); setTemplate('classic'); setModal('create'); }}><FilePlus2 /> Create blank resume</button>}
-      </section> : <div className={settings.layout === 'grid' ? 'resume-grid' : 'resume-list'}>
+      </section> : tree ? <ul className="resume-tree" aria-label="Resume family trees">{visibleTree.map(node => treeNode(node, 0, node.resume))}</ul> : <div className={settings.layout === 'grid' ? 'resume-grid' : 'resume-list'}>
         {rows.map(resume => {
           const latest = files.find(file => file.resumeId === resume.id);
           const target = [resume.targetRole, resume.targetCompany].filter(Boolean).join(' · ');
@@ -82,33 +180,16 @@ export function Dashboard({ data }: { data: AppData }) {
               <span className="card-text"><strong>{resume.name}</strong><small>{target || templateFor(resume.snapshot.template).name}</small>
                 <small className="muted">Edited {formatDate(resume.updatedAt)}{latest ? ' · PDF ' + formatDate(latest.createdAt) : ''}</small></span>
             </button>
-            <div className="card-actions">
-              <button className="icon" aria-label={'View history for ' + resume.name} title="History" onClick={() => setHistory(resume)}><FileClock /></button>
-              <button className="icon" aria-label={'Download latest PDF for ' + resume.name} title="Download latest PDF" disabled={busy || !latest} onClick={() => void work(async () => {
-                if (latest) downloadBlob(await fileDownload('/resumes/' + resume.id + '/exports/' + latest.id + '/download'), latest.filename);
-              })}><Download /></button>
-              <details className="card-menu"><summary aria-label={'More actions for ' + resume.name}>More</summary>
-                <div className="menu-popup">
-                  <button onClick={() => setEdit({ kind: 'rename', resume, name: resume.name })}>Rename</button>
-                  <button onClick={() => setEdit({ kind: 'duplicate', resume, name: resume.name + ' copy' })}>Duplicate</button>
-                  <button disabled={busy} onClick={() => void work(async () => {
-                    await api('/resumes/' + resume.id, 'PUT', { version: resume.version, draft: { ...draftOf(resume), archived: !resume.archived } });
-                    await reload(); setNotice(resume.archived ? 'Resume restored.' : 'Resume archived.');
-                  })}><Archive /> {resume.archived ? 'Restore' : 'Archive'}</button>
-                  <button className="danger" onClick={() => {
-                    if (confirm('Permanently delete this resume and its saved revisions, PDFs, and original files?')) void work(async () => {
-                      await api('/resumes/' + resume.id + '?cascade=true', 'DELETE'); await reload();
-                    });
-                  }}>Delete</button>
-                </div>
-              </details>
-            </div>
+            {actions(resume)}
           </article>;
         })}
       </div>}
     </section>
     <footer className="library-footer"><button className="quiet" onClick={() => setModal('backup')}><CloudDownload /> Backup and restore</button></footer>
   </main>
+  {branch && <BranchDialog source={branch} parents={resumes} close={() => setBranch(undefined)} create={async details => {
+    const created = await companyBranch(branch, branch.snapshot, details); await reload(); open(created);
+  }} />}
   {modal === 'create' && <Dialog title="Create a resume" close={() => setModal('')}>
     <TextField label="Resume name" value={name} change={setName} hint="You can rename it later." />
     <SelectField label="Template" value={template} options={templates.map(template => ({ value: template.id, label: template.name }))} change={setTemplate} />

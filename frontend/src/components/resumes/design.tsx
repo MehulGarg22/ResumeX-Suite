@@ -67,6 +67,7 @@ function SectionDesign({ section, index, template, two, design, change }: { sect
       <SelectField label="Heading alignment" value={style.align ?? heading.align} options={alignments} change={align => set({ align })} />
       <Numeric label="Heading size (pt)" value={style.size ?? heading.size} bounds={[5, 48]} change={size => set({ size })} />
       <Numeric label="Section spacing (pt)" value={style.spacing ?? design.spacing.section} bounds={[0, 36]} change={spacing => set({ spacing })} />
+      <Numeric label="Entry / Item spacing (pt)" value={style.entrySpacing ?? design.spacing.entry} bounds={[0, 32]} change={entrySpacing => set({ entrySpacing })} />
       <SelectField label="Bullet style" value={style.bullets ?? design.bullets} options={bulletStyles} change={bullets => set({ bullets })} />
       <SelectField label="Date and location position" value={style.datePosition ?? design.datePosition} options={datePositions} change={datePosition => set({ datePosition })} />
       <SelectField label="Section date format" value={style.dateFormat ?? ''} options={[{ value: '', label: 'Default (' + defaultDateFormat(section, design, template) + ')' }, ...dateFormats]} change={dateFormat => set({ dateFormat: dateFormat || undefined })} />
@@ -82,7 +83,7 @@ function SectionDesign({ section, index, template, two, design, change }: { sect
     <button className="quiet" onClick={() => change({ ...section, design: {}, breakBefore: false })}>Reset section formatting</button>
   </div></details>;
 }
-export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot; change: (snapshot: Snapshot) => void; resumes: Resume[] }) {
+export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: Snapshot; change: (snapshot: Snapshot) => void; resumes: Resume[]; notify?: (message: string) => void }) {
   const { design, content, template } = snapshot;
   const active = templateFor(template);
   const defaults = active.design;
@@ -188,7 +189,7 @@ export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot
       <div className="flex align-end gap"><TextField label="Preset name" value={name} change={setName} />
         <button disabled={busy || !name.trim()} onClick={async () => {
           setBusy(true);
-          try { const saved = await api<Preset>('/presets', 'POST', { name: name.trim(), template, design, sectionRules: rulesFor(content.sections) }); setPresets([...presets, saved]); setName(''); setNotice('Design preset saved.'); }
+          try { const saved = await api<Preset>('/presets', 'POST', { name: name.trim(), template, design, sectionRules: rulesFor(content.sections) }); setPresets([...presets, saved]); setName(''); setNotice('Design preset saved.'); notify?.('Design saved'); }
           catch (error) { setNotice(errorText(error)); } finally { setBusy(false); }
         }}>Save design</button></div>
       {presets.map(preset => <div className="list-line" key={preset.id}>

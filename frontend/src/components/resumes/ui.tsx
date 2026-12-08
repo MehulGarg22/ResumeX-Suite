@@ -2,8 +2,78 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { order } from '../../models/resume';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { order, type Resume } from '../../models/resume';
+import { familyPath, type BranchDetails } from './resumeActions';
+
+export function BranchDialog({ source, parents, close, create }: { source: Resume; parents: Resume[]; close: () => void; create: (details: BranchDetails) => Promise<void> }) {
+  const masters = parents.filter(resume => resume.masterId === null);
+  const initialParent = familyPath(source, parents)[0];
+  const [parentId, setParentId] = useState(masters.find(item => item.id === initialParent?.id)?.id ?? masters[0]?.id ?? '');
+  const [company, setCompany] = useState('');
+  const [role, setRole] = useState('');
+  const [description, setDescription] = useState('');
+  const [customName, setCustomName] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const parent = masters.find(item => item.id === parentId);
+  const suggestion = company.trim() ? (parent?.name ?? source.name) + ' — ' + company.trim() : source.name + ' variant';
+  const name = customName ?? suggestion.slice(0, 300);
+  return <Dialog title="Create independent variant" close={close}>
+    <p className="muted">Start with a copy of this resume, tailor it for a company, and keep the master unchanged.</p>
+    <TextField label="Variant name" value={name} change={setCustomName} hint="Suggested from the master and company until you enter your own name." />
+    <div className="field-grid">
+      <TextField label="Target company" value={company} change={setCompany} />
+      <TextField label="Target role" value={role} change={setRole} />
+    </div>
+    <SelectField label="Parent linkage" value={parentId} options={[{ value: '', label: 'Choose a master' }, ...masters.map(resume => ({ value: resume.id, label: resume.name }))]} change={setParentId} />
+    <small className="muted">Company branches link directly to a master. Changing the parent changes the association; the copied content still comes from {source.name}.</small>
+    <details className="nested"><summary>Job description (optional)</summary><div className="detail-body"><TextField label="Job description" value={description} change={setDescription} type="textarea" max={4000} /></div></details>
+    {!masters.length && <p className="notice">Create a master resume first using New resume. This resume has no available master.</p>}
+    <button className="primary" disabled={busy || !name.trim() || !parent} onClick={async () => {
+      setBusy(true); setError('');
+      try { await create({ name: name.trim(), targetCompany: company.trim(), targetRole: role.trim(), jobDescription: description, parentId }); close(); }
+      catch (error) { setError(error instanceof Error ? error.message : 'Unable to create the branch.'); }
+      finally { setBusy(false); }
+    }}>Create variant</button>
+    {error && <p className="notice error" role="alert">{error}</p>}
+  </Dialog>;
+}
+
+export function Toast({ message, dismiss }: { message: string; dismiss: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const close = useRef(dismiss);
+  close.current = dismiss;
+  useEffect(() => {
+    const hide = setTimeout(() => setLeaving(true), 3000);
+    const remove = setTimeout(() => close.current(), 3200);
+    return () => { clearTimeout(hide); clearTimeout(remove); };
+  }, []);
+  return <div className={'toast' + (leaving ? ' leaving' : '')}>
+    <span role="status" aria-live="polite" aria-atomic="true">{message}</span>
+    <button className="icon" aria-label="Dismiss notification" onClick={dismiss}><X /></button>
+  </div>;
+}
+
+export function SplitHandle({ value, change }: { value: number; change: (value: number) => void }) {
+  const [dragging, setDragging] = useState(false);
+  const start = useRef(value);
+  const move = (element: HTMLElement, clientX: number) => {
+    const bounds = element.parentElement?.getBoundingClientRect();
+    if (bounds?.width) change(Math.max(30, Math.min(68, Math.round((clientX - bounds.left) / bounds.width * 100))));
+  };
+  return <div className={'split-handle' + (dragging ? ' dragging' : '')} role="separator" tabIndex={0}
+    aria-orientation="vertical" aria-label="Resize editor and preview panels" aria-controls="resume-editor-panel resume-preview-panel"
+    aria-valuemin={30} aria-valuemax={68} aria-valuenow={value} aria-valuetext={value + '% editor, ' + (100 - value) + '% preview'}
+    onPointerDown={event => { if (event.button !== 0) return; start.current = value; event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); }}
+    onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event.currentTarget, event.clientX); }}
+    onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); setDragging(false); }}
+    onLostPointerCapture={() => setDragging(false)} onPointerCancel={() => { change(start.current); setDragging(false); }}
+    onKeyDown={event => {
+      const next = event.key === 'ArrowLeft' ? value - (event.shiftKey ? 5 : 1) : event.key === 'ArrowRight' ? value + (event.shiftKey ? 5 : 1) : event.key === 'Home' ? 30 : event.key === 'End' ? 68 : undefined;
+      if (next !== undefined) { event.preventDefault(); change(Math.max(30, Math.min(68, next))); }
+    }}><span aria-hidden="true" /></div>;
+}
 
 export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
