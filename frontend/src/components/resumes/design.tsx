@@ -57,11 +57,11 @@ function applyRules(sections: Section[], rules: SectionRule[]) {
     return { ...section, design: structuredClone(rule.design), column: rule.column, breakBefore: rule.breakBefore };
   });
 }
-function SectionDesign({ section, template, two, design, change }: { section: Section; template: TemplateId; two: boolean; design: Design; change: (section: Section) => void }) {
+function SectionDesign({ section, index, template, two, design, change }: { section: Section; index: number; template: TemplateId; two: boolean; design: Design; change: (section: Section) => void }) {
   const style = section.design;
   const set = (patch: Section['design']) => change({ ...section, design: { ...style, ...patch } });
   const heading = design.type.heading;
-  return <details className="nested"><summary>{section.title}</summary><div className="detail-body">
+  return <details className="nested" data-form-tone={index % 6}><summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{section.title}</summary><div className="detail-body">
     <div className="field-grid">
       <SelectField label="Column" value={section.column} options={['main', 'sidebar']} disabled={!two} change={column => change({ ...section, column })} />
       <SelectField label="Heading alignment" value={style.align ?? heading.align} options={alignments} change={align => set({ align })} />
@@ -131,11 +131,11 @@ export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot
         <Toggle name="Repeat name on later pages" checked={design.repeatingHeader} change={repeatingHeader => set({ repeatingHeader })} />
       </div>
     </div></details>
-    <details className="disclosure"><summary>Typography</summary><div className="detail-body">{roles.map(role => {
+    <details className="disclosure"><summary>Typography</summary><div className="detail-body">{roles.map((role, index) => {
       const current = design.type[role];
       const base = defaults.type[role];
       const update = (patch: Partial<typeof current>) => set({ type: { ...design.type, [role]: { ...current, ...patch } } });
-      return <details className="nested" key={role}><summary>{roleLabels[role]}</summary><div className="detail-body">
+      return <details className="nested" data-form-tone={index % 6} key={role}><summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{roleLabels[role]}</summary><div className="detail-body">
         <div className="field-grid">
           <Reset perform={() => update({ family: base.family })}><SelectField label="Font" value={current.family} options={fonts} change={family => update({ family })} /></Reset>
           <Reset perform={() => update({ size: base.size })}><Numeric label="Size (pt)" value={current.size} bounds={[5, 48]} change={size => update({ size })} /></Reset>
@@ -181,7 +181,7 @@ export function DesignEditor({ snapshot, change, resumes }: { snapshot: Snapshot
       </div>
     </div></details>
     <details className="disclosure"><summary>Section overrides</summary><div className="detail-body">
-      {content.sections.map(section => <SectionDesign key={section.id} section={section} template={template} two={design.columns === 2} design={design}
+      {content.sections.map((section, index) => <SectionDesign key={section.id} section={section} index={index} template={template} two={design.columns === 2} design={design}
         change={next => change({ ...snapshot, content: { ...content, sections: content.sections.map(item => item.id === next.id ? next : item) } })} />)}
     </div></details>
     <details className="disclosure"><summary>Saved designs</summary><div className="detail-body">

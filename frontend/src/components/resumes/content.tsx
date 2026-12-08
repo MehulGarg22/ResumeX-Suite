@@ -20,7 +20,7 @@ function FieldEditor({ field: [key, label, type], values, hidden, update, toggle
 }) {
   const value = values[key] ?? '';
   const excluded = hidden.includes(key);
-  return <div className="field-with-visibility">
+  return <div className={'field-with-visibility' + (type === 'textarea' ? ' field-wide' : '')}>
     {type === 'flag' ? <Toggle name={label} checked={value === 'true'} change={next => update(key, next ? 'true' : '')} />
       : <TextField label={label} value={value} type={type} max={type === 'textarea' ? 4000 : 300} change={next => update(key, next)} problem={
         key === 'end' && values.start && value && value < values.start ? 'The end date must follow the start date.' : fieldProblem(value, type)
@@ -29,7 +29,8 @@ function FieldEditor({ field: [key, label, type], values, hidden, update, toggle
   </div>;
 }
 function RichSpan({ span, index, change, remove }: { span: Span; index: number; change: (span: Span) => void; remove: () => void }) {
-  return <div className="rich-span">
+  return <div className="rich-span" data-form-tone={index % 6}>
+    <span className="form-index" aria-hidden="true">Segment {index + 1}</span>
     <TextField label={'Text segment ' + (index + 1)} value={span.text} type="textarea" max={4000} change={text => change({ ...span, text })} />
     <div className="flex wrap gap">
       <Toggle name="Bold" checked={span.bold} change={bold => change({ ...span, bold })} />
@@ -50,8 +51,8 @@ function EntryEditor({ entry, kind, change }: { entry: Entry; kind: SectionKind;
     <Reorder items={entry.paragraphs} label={(block, index) => block.kind + ' ' + (index + 1)} change={paragraphs => change({ ...entry, paragraphs })}
       render={(block, index) => {
         const updateBlock = (next: typeof block) => change({ ...entry, paragraphs: entry.paragraphs.map(item => item.id === next.id ? next : item) });
-        return <details className="nested" open={undefined}>
-          <summary>{block.kind === 'bullet' ? 'Bullet' : 'Paragraph'} {index + 1}<span className="truncate muted">{block.spans.map(item => item.text).join(' ')}</span></summary>
+        return <details className="nested" data-form-tone={index % 6} open={undefined}>
+          <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{block.kind === 'bullet' ? 'Bullet' : 'Paragraph'} {index + 1}<span className="truncate muted">{block.spans.map(item => item.text).join(' ')}</span></summary>
           <div className="detail-body">
             <SelectField label="Paragraph type" value={block.kind} options={['paragraph', 'bullet']} change={kind => updateBlock({ ...block, kind })} />
             {block.spans.map((span, index) => <RichSpan key={index} index={index} span={span}
@@ -72,16 +73,16 @@ function EntryEditor({ entry, kind, change }: { entry: Entry; kind: SectionKind;
     </div>
   </>;
 }
-function SectionEditor({ section, change, remove }: { section: Section; change: (section: Section) => void; remove: () => void }) {
-  return <details className="disclosure">
-    <summary>{section.title || sectionTitle(section.kind)} <span className="muted">{section.hidden ? 'Hidden' : section.entries.length + ' entries'}</span></summary>
+function SectionEditor({ section, index, change, remove }: { section: Section; index: number; change: (section: Section) => void; remove: () => void }) {
+  return <details className="disclosure" data-form-tone={index % 6}>
+    <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{section.title || sectionTitle(section.kind)} <span className="muted">{section.hidden ? 'Hidden' : section.entries.length + ' entries'}</span></summary>
     <div className="detail-body">
       <TextField label="Section title" value={section.title} change={title => change({ ...section, title })} />
       <Toggle name="Hide section from PDF" checked={section.hidden} change={hidden => change({ ...section, hidden })} />
       {section.kind === 'skills' && <SelectField label="Skills display" value={section.mode} options={['inline', 'list', 'grouped']} change={mode => change({ ...section, mode })} />}
       <Reorder items={section.entries} label={(entry, index) => entry.fields.title || 'entry ' + (index + 1)} change={entries => change({ ...section, entries })} render={(entry, index) =>
-        <details className="nested" open={section.kind === 'summary' ? true : undefined}>
-          <summary>{entry.fields.title || entry.fields.organization || (section.kind === 'summary' ? 'Summary text' : 'Entry ' + (index + 1))}{entry.hidden && <span className="muted">Hidden</span>}</summary>
+        <details className="nested" data-form-tone={index % 6} open={section.kind === 'summary' ? true : undefined}>
+          <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{entry.fields.title || entry.fields.organization || (section.kind === 'summary' ? 'Summary text' : 'Entry ' + (index + 1))}{entry.hidden && <span className="muted">Hidden</span>}</summary>
           <div className="detail-body">
             <EntryEditor entry={entry} kind={section.kind} change={next => change({ ...section, entries: section.entries.map(item => item.id === next.id ? next : item) })} />
             <button className="danger quiet" onClick={() => {
@@ -115,7 +116,8 @@ export function ContentEditor({ content, change, changePhoto }: {
         <div className="link-list">
           {content.links.map((link, index) => {
             const update = (next: typeof link) => change({ ...content, links: content.links.map(item => item.id === next.id ? next : item) });
-            return <div className="link-entry" key={link.id}>
+            return <div className="link-entry" data-form-tone={index % 6} key={link.id}>
+              <span className="form-index" aria-hidden="true">Link {index + 1}</span>
               <TextField label={'Link ' + (index + 1) + ' label'} value={link.label} change={label => update({ ...link, label })} />
               <TextField label={'Link ' + (index + 1) + ' URL'} type="url" value={link.url} change={url => update({ ...link, url })} problem={fieldProblem(link.url, 'url')} />
               <Toggle name="Hide link" checked={link.hidden} change={hidden => update({ ...link, hidden })} />
@@ -147,7 +149,7 @@ export function ContentEditor({ content, change, changePhoto }: {
       </div>
     </details>
     <Reorder items={content.sections} label={section => section.title} change={sections => change({ ...content, sections })}
-      render={section => <SectionEditor section={section} change={next => change({ ...content, sections: content.sections.map(item => item.id === next.id ? next : item) })}
+      render={(section, index) => <SectionEditor section={section} index={index} change={next => change({ ...content, sections: content.sections.map(item => item.id === next.id ? next : item) })}
         remove={() => change({ ...content, sections: content.sections.filter(item => item.id !== section.id) })} />} />
     <div className="add-section">
       <SelectField label="New section type" value={kind} options={kinds} change={setKind} />

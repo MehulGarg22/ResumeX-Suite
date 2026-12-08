@@ -82,8 +82,8 @@ export function ImportDialog({ close, apply, existing }: {
         <Toggle name={'Include ' + key} checked={people.includes(key)} change={enabled => setPeople(enabled ? [...people, key] : people.filter(item => item !== key))} />
         <TextField label={'Detected ' + key} value={value} change={value => setReview({ ...review, personal: { ...review.personal, [key]: value } })} />
       </div>)}
-      {review.sections.map((section, index) => <details className="nested" key={index}>
-        <summary>{section.title} <span className="muted">{section.lines.length} lines</span></summary>
+      {review.sections.map((section, index) => <details className="nested" data-form-tone={index % 6} key={index}>
+        <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{section.title} <span className="muted">{section.lines.length} lines</span></summary>
         <div className="detail-body">
           <Toggle name="Include this section" checked={selected.includes(index)} change={enabled => setSelected(enabled ? [...selected, index] : selected.filter(item => item !== index))} />
           <SelectField label="Map to section" options={kinds} value={section.kind} change={kind => setReview({ ...review, sections: review.sections.map((item, i) => i === index ? { ...item, kind } : item) })} />

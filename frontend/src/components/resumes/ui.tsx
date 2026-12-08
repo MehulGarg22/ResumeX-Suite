@@ -36,7 +36,7 @@ export function TextField({ label, value, change, type = 'text', max = 300, prob
 }) {
   const key = useId();
   const common = { id: key, value, maxLength: max, 'aria-invalid': Boolean(problem), 'aria-describedby': problem || hint ? key + '-help' : undefined };
-  return <div className="field">
+  return <div className={'field' + (type === 'textarea' ? ' field-wide' : '')}>
     <label htmlFor={key}>{label}</label>
     {type === 'textarea'
       ? <textarea rows={3} {...common} onChange={e => change(e.target.value)} />
