@@ -1,4 +1,3 @@
-import { confirmDeletion } from './Notifications';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Archive, ArchiveRestore, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload, Pencil, Copy, Trash2, Ellipsis } from 'lucide-react';
@@ -13,6 +12,7 @@ import { Header, type AppData } from './WorkspaceLayout';
 import { LoadingState } from './LoadingState';
 import { companyBranch, createResume, editableCopy, familyPath, resumeForest, type ResumeNode } from './resumeActions';
 import { ActionMenu } from './ActionMenu';
+import { TrashDialog, daysUntilPurge } from './TrashDialog';
 
 const formatDate = (time: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(time));
 export function Dashboard({ data }: { data: AppData }) {
@@ -21,6 +21,12 @@ export function Dashboard({ data }: { data: AppData }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'updated' | 'created' | 'name'>('updated');
   const [archived, setArchived] = useState(false);
+  const [trashView, setTrashView] = useState(false);
+  const [deleting, setDeleting] = useState<Resume>();
+  const [emptying, setEmptying] = useState(false);
+  const [emptyAcknowledged, setEmptyAcknowledged] = useState(false);
+  const live = resumes.filter(resume => !resume.deletedAt);
+  const trashed = resumes.filter(resume => resume.deletedAt);
   const [modal, setModal] = useState<'create' | 'import' | 'backup' | ''>('');
   const [history, setHistory] = useState<Resume>();
   const [edit, setEdit] = useState<{ kind: 'rename' | 'duplicate'; resume: Resume; name: string }>();
@@ -40,7 +46,7 @@ export function Dashboard({ data }: { data: AppData }) {
     if (restoreFocus && actionMenu?.anchor.isConnected) actionMenu.anchor.focus();
   };
   const chooseAction = (action: () => void) => { closeActions(); action(); };
-  useEffect(() => { setActionMenu(undefined); }, [resumes, tree, query, archived, sort, track]);
+  useEffect(() => { setActionMenu(undefined); }, [resumes, tree, query, archived, trashView, sort, track]);
   const changeView = (value: 'tree' | 'grid' | 'list') => {
     const isTree = value === 'tree';
     setTree(isTree);
@@ -60,7 +66,7 @@ export function Dashboard({ data }: { data: AppData }) {
   };
   const open = (resume: Resume) => navigate('/resume/' + resume.id);
   const compare = (a: Resume, b: Resume) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'created' ? b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt);
-  const forest = resumeForest(resumes, compare);
+  const forest = resumeForest(live, compare);
   const rootFor = new Map<string, string>();
   const parentFor = new Map<string, Resume>();
   const descendants = new Map<string, number>();
@@ -71,8 +77,8 @@ export function Dashboard({ data }: { data: AppData }) {
   };
   forest.forEach(root => indexFamily(root, root.resume.id));
   const search = query.trim().toLowerCase();
-  const activeTrack = tree && forest.some(node => node.resume.id === track) ? track : 'all';
-  const rows = resumes.filter(resume => resume.archived === archived && (activeTrack === 'all' || rootFor.get(resume.id) === activeTrack) &&
+  const activeTrack = !trashView && tree && forest.some(node => node.resume.id === track) ? track : 'all';
+  const rows = resumes.filter(resume => (trashView ? Boolean(resume.deletedAt) : !resume.deletedAt && resume.archived === archived) && (activeTrack === 'all' || rootFor.get(resume.id) === activeTrack) &&
     [...familyPath(resume, resumes).map(item => item.name), resume.targetCompany, resume.targetRole].join(' ').toLowerCase().includes(search)).sort(compare);
   const matches = new Set(rows.map(resume => resume.id));
   const prune = (nodes: ResumeNode[]): ResumeNode[] => nodes.flatMap(node => {
@@ -86,11 +92,7 @@ export function Dashboard({ data }: { data: AppData }) {
     await api('/resumes/' + resume.id, 'PUT', { version: resume.version, draft: { ...draftOf(resume), archived: !resume.archived } });
     await reload(); setNotice(resume.archived ? 'Resume restored.' : 'Resume archived.');
   });
-  const removeResume = async (resume: Resume) => {
-    if (await confirmDeletion('Delete “' + resume.name + '” and all its saved revisions, PDFs and original files?')) void work(async () => {
-      await api('/resumes/' + resume.id + '?cascade=true', 'DELETE'); await reload();
-    });
-  };
+  const removeResume = (resume: Resume) => setDeleting(resume);
   const actions = (resume: Resume, inTree = false) => {
     const latest = files.find(file => file.resumeId === resume.id);
     return <div className={inTree ? 'tree-actions' : 'card-actions'}>
@@ -105,7 +107,7 @@ export function Dashboard({ data }: { data: AppData }) {
   };
   const treeNode = (node: ResumeNode, depth: number, root: Resume): ReactNode => {
     const { resume } = node;
-    const parent = parentFor.get(resume.id);
+    const parent = parentFor.get(resume.id) ?? resumes.find(item => item.id === resume.masterId);
     const expanded = Boolean(search) || !collapsed.has(resume.id);
     const context = !matches.has(resume.id);
     const latest = files.find(file => file.resumeId === resume.id);
@@ -141,13 +143,13 @@ export function Dashboard({ data }: { data: AppData }) {
       {!actionMenu.resume.masterId && !actionMenu.inTree && <button onClick={() => chooseAction(() => setBranch(actionMenu.resume))}><GitBranch /> Branch for company</button>}
       <button disabled={busy} onClick={() => chooseAction(() => archiveResume(actionMenu.resume))}>{actionMenu.resume.archived ? <ArchiveRestore /> : <Archive />}{actionMenu.resume.archived ? 'Restore to active' : 'Archive'}</button>
       <div className="resume-option-divider" />
-      <button className="danger" disabled={busy || resumes.some(item => item.masterId === actionMenu.resume.id)} onClick={() => chooseAction(() => { void removeResume(actionMenu.resume); })}><Trash2 /> Delete permanently</button>
-      {resumes.some(item => item.masterId === actionMenu.resume.id) && <p className="resume-option-hint">Delete associated branches before deleting this master.</p>}
+      <button className="danger" disabled={busy} onClick={() => chooseAction(() => removeResume(actionMenu.resume))}><Trash2 /> Remove resume…</button>
     </ActionMenu>}
     <main className="dashboard library-shell">
     <aside className="library-sidebar" aria-label="Workspace navigation">
       <span className="eyebrow">YOUR WORKSPACE</span>
-      <button className="sidebar-item selected" onClick={() => { setQuery(''); setArchived(false); setTrack('all'); }}><LayoutGrid /> Resume library <span>{resumes.length}</span></button>
+      <button className="sidebar-item selected" onClick={() => { setQuery(''); setArchived(false); setTrashView(false); setTrack('all'); }}><LayoutGrid /> Resume library <span>{live.length}</span></button>
+      <button className="sidebar-item" onClick={() => { setTrashView(true); setQuery(''); }}><Trash2 /> Trash <span>{trashed.length}</span></button>
       <div className="sidebar-tracks"><span className="eyebrow">PROFILE TRACKS</span>
         {forest.length ? forest.map(({ resume }) => <button key={resume.id} data-form-tone={toneFor(resume)} onClick={() => { changeView('tree'); setTrack(resume.id); }}><span className="track-dot" />{resume.name}<small>{(descendants.get(resume.id) ?? 0) + 1}</small></button>) : <p className="muted">Your master profiles will appear here.</p>}
       </div>
@@ -164,29 +166,30 @@ export function Dashboard({ data }: { data: AppData }) {
       </div>
     </section>
     <div className="library-overview" aria-label="Library overview">
-      <div><span>Master profiles</span><strong>{resumes.filter(item => !item.masterId).length.toString().padStart(2, '0')}</strong><small>Your complete experience</small></div>
-      <div><span>Tailored branches</span><strong>{resumes.filter(item => item.masterId).length.toString().padStart(2, '0')}</strong><small>Built for each opportunity</small></div>
+      <div><span>Master profiles</span><strong>{live.filter(item => !item.masterId).length.toString().padStart(2, '0')}</strong><small>Your complete experience</small></div>
+      <div><span>Tailored branches</span><strong>{live.filter(item => item.masterId).length.toString().padStart(2, '0')}</strong><small>Built for each opportunity</small></div>
       <div><span>Saved PDFs</span><strong>{files.length.toString().padStart(2, '0')}</strong><small>Ready when you are</small></div>
     </div>
     <section aria-label="Resume library">
       <div className="library-toolbar">
         <div className="tabs filter-tabs">
-          <button aria-pressed={!archived} onClick={() => setArchived(false)}>Active <span>{resumes.filter(item => !item.archived).length}</span></button>
-          <button aria-pressed={archived} onClick={() => setArchived(true)}>Archived <span>{resumes.filter(item => item.archived).length}</span></button>
+          <button aria-pressed={!trashView && !archived} onClick={() => { setTrashView(false); setArchived(false); }}>Active <span>{live.filter(item => !item.archived).length}</span></button>
+          <button aria-pressed={!trashView && archived} onClick={() => { setTrashView(false); setArchived(true); }}>Archived <span>{live.filter(item => item.archived).length}</span></button>
+          <button aria-pressed={trashView} onClick={() => setTrashView(true)}>Trash <span>{trashed.length}</span></button>
         </div>
         <div className="library-actions">
           <label className="search-field"><Search /><span className="sr-only">Search resumes</span><input value={query} placeholder="Search resumes" onChange={event => setQuery(event.target.value)} /></label>
           <select aria-label="Sort resumes" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
             <option value="updated">Last modified</option><option value="created">Recently created</option><option value="name">Name A–Z</option>
           </select>
-          <div className="view-buttons">
+          {!trashView && <div className="view-buttons">
             <button className="icon" aria-label="Card view" aria-pressed={!tree && settings.layout === 'grid'} onClick={() => changeView('grid')}><LayoutGrid /></button>
             <button className="icon" aria-label="List view" aria-pressed={!tree && settings.layout === 'list'} onClick={() => changeView('list')}><List /></button>
             <button className="icon" aria-label="Tree view" aria-pressed={tree} onClick={() => changeView('tree')}><GitBranch /></button>
-          </div>
+          </div>}
         </div>
       </div>
-      {tree && <div className="tree-library-tools">
+      {tree && !trashView && <div className="tree-library-tools">
         <div className="track-filters" role="group" aria-label="Profile track filters"><button aria-pressed={activeTrack === 'all'} onClick={() => setTrack('all')}>All Masters</button>
           {forest.map(({ resume }) => <button key={resume.id} className="track-filter" data-form-tone={toneFor(resume)} aria-pressed={activeTrack === resume.id} onClick={() => setTrack(resume.id)}>{resume.name}</button>)}
         </div>
@@ -195,11 +198,19 @@ export function Dashboard({ data }: { data: AppData }) {
       {error && !edit && <p className="notice error" role="alert">{error}</p>}
       {notice && <Toast key={notice} message={notice} dismiss={() => setNotice('')} />}
       {busy && <LoadingState inline title="Updating your library…" />}
+      {trashView && <div className="trash-notice"><div><strong>20-day recovery</strong><p>Items in Trash are permanently deleted after 20 days, including their saved revisions, PDFs, and original files.</p></div>
+        {trashed.length > 0 && <button className="danger" onClick={() => { setEmptyAcknowledged(false); setEmptying(true); }}>Empty Trash</button>}</div>}
       {rows.length === 0 ? <section className="empty-library">
         <div className="empty-icon"><FileText /></div>
-        <h2>{query ? 'No matching resumes' : archived ? 'No archived resumes' : 'Start your first resume'}</h2>
-        {!query && !archived && <p className="muted">Use New resume above to choose a template, or import an existing document.</p>}
-      </section> : tree ? <ul className="resume-tree" aria-label="Resume family trees">{visibleTree.map(node => treeNode(node, 0, node.resume))}</ul> : <div className={settings.layout === 'grid' ? 'resume-grid' : 'resume-list'}>
+        <h2>{query ? 'No matching resumes' : trashView ? 'Trash is empty' : archived ? 'No archived resumes' : 'Start your first resume'}</h2>
+        {!query && !archived && !trashView && <p className="muted">Use New resume above to choose a template, or import an existing document.</p>}
+      </section> : trashView ? <div className="trash-list">{rows.map(resume => <article className="trash-card" key={resume.id}>
+        <div><strong>{resume.name}</strong><span className="track-badge">{resume.masterId ? 'Branch' : 'Master'}</span>
+          <p className="muted">Deleted {formatDate(resume.deletedAt!)} · <span className={'trash-countdown' + (daysUntilPurge(resume) <= 3 ? ' urgent' : '')}>Purges in {daysUntilPurge(resume)} days</span></p>
+        </div><div className="trash-card-actions"><button className="primary" disabled={busy} onClick={() => void work(async () => {
+          await api('/resumes/' + resume.id + '/restore-trash', 'POST', { version: resume.version }); await reload(); setNotice('Resume restored with its saved versions and files.');
+        })}>Restore</button><button className="danger" disabled={busy} onClick={() => setDeleting(resume)}>Delete permanently now</button></div>
+      </article>)}</div> : tree ? <ul className="resume-tree" aria-label="Resume family trees">{visibleTree.map(node => treeNode(node, 0, node.resume))}</ul> : <div className={settings.layout === 'grid' ? 'resume-grid' : 'resume-list'}>
         {rows.map(resume => {
           const latest = files.find(file => file.resumeId === resume.id);
           const target = [resume.targetRole, resume.targetCompany].filter(Boolean).join(' · ');
@@ -217,7 +228,19 @@ export function Dashboard({ data }: { data: AppData }) {
     <footer className="library-footer"><span className="muted">Your story. Thoughtfully organised.</span></footer>
     </div>
   </main>
-  {branch && <BranchDialog source={branch} parents={resumes} close={() => setBranch(undefined)} create={async details => {
+  {deleting && <TrashDialog resume={deleting} branches={resumes.filter(item => item.masterId === deleting.id)} close={() => setDeleting(undefined)} trash={async () => {
+    await api('/resumes/' + deleting.id + '/trash', 'POST', { version: deleting.version }); await reload(); setNotice('Moved to Trash. You have 20 days to restore this resume.');
+  }} permanent={async () => {
+    await api('/resumes/' + deleting.id + '?cascade=true&permanent=true&detachBranches=true&version=' + deleting.version, 'DELETE'); await reload(); setNotice('Resume permanently deleted.');
+  }} />}
+  {emptying && <Dialog role="alertdialog" title="Empty Trash permanently?" close={() => { if (!busy) setEmptying(false); }}>
+    <p>Delete {trashed.length} resumes and all their saved revisions, PDFs and original files now? Surviving branches become standalone resumes.</p>
+    <label className="toggle"><input type="checkbox" checked={emptyAcknowledged} onChange={event => setEmptyAcknowledged(event.target.checked)} />I understand this cannot be undone.</label>
+    <div className="trash-dialog-actions"><button disabled={busy} onClick={() => setEmptying(false)}>Cancel</button><button className="danger-solid" disabled={busy || !emptyAcknowledged} onClick={() => void work(async () => {
+      await api('/resumes/trash?confirmed=true', 'DELETE'); await reload(); setEmptying(false); setNotice('Trash emptied permanently.');
+    })}>Empty Trash</button></div>{error && <p className="notice error" role="alert">{error}</p>}
+  </Dialog>}
+  {branch && <BranchDialog source={branch} parents={live} close={() => setBranch(undefined)} create={async details => {
     const created = await companyBranch(branch, branch.snapshot, details); await reload(); open(created);
   }} />}
   {modal === 'create' && <Dialog title="Create a resume" close={() => setModal('')}>

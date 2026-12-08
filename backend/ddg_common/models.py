@@ -1,6 +1,6 @@
 from typing import Annotated, Literal, TypeVar, Generic
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Id = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,80}$")]
 FieldKey = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z][a-zA-Z0-9]{0,40}$")]
@@ -203,6 +203,15 @@ class Resume(Draft):
     createdAt: AwareDatetime
     updatedAt: AwareDatetime
     version: int = Field(ge=1)
+    deletedAt: AwareDatetime | None = Field(None, exclude_if=lambda value: value is None)
+    purgeAt: AwareDatetime | None = Field(None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def valid_trash_window(self):
+        from datetime import timedelta
+        if bool(self.deletedAt) != bool(self.purgeAt) or self.deletedAt and self.purgeAt - self.deletedAt != timedelta(days=20):
+            raise ValueError('Trash metadata must have a matching 20-day recovery window.')
+        return self
 
 
 class Update(Model):

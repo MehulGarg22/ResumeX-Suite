@@ -18,6 +18,11 @@ def test_model_contract_matches_the_live_portal():
             # Optional section spacing and certification layout extensions.
             # Every pre-existing field must still match the frozen portal schema.
             for definition in [schema, *schema.get("$defs", {}).values()]:
+                if definition.get('title') == 'Resume':
+                    for field in ('deletedAt', 'purgeAt'):
+                        extension = definition['properties'].pop(field)
+                        assert extension['default'] is None and field not in definition.get('required', [])
+                        assert extension['anyOf'] == [{'format': 'date-time', 'type': 'string'}, {'type': 'null'}]
                 if definition.get("title") == "SectionDesign":
                     extension = definition["properties"].pop("entrySpacing")
                     assert extension["anyOf"] == [
@@ -333,7 +338,9 @@ def test_resume_cascade_retries_incomplete_file_deletion(stores, monkeypatch):
     assert repo.get("workspace", "EXPORT#r#e")["_deleting"] and repo.get("workspace", "RESUME#r")
     monkeypatch.setattr(files, "delete", original_delete)
     assert invoke(domain, "DELETE", path, query="cascade=1") == (204, None)
-    assert not repo.data and files.objects == {"users/another/exports/r/e.pdf": b"other"}
+    assert all(owner == 'workspace' and key == 'PURGE#r' for owner, key in repo.data)
+    assert repo.get('workspace', 'PURGE#r')['keys'] == [pdf, doc]
+    assert files.objects == {"users/another/exports/r/e.pdf": b"other"}
 
 
 def test_presets_and_settings_are_scoped_to_workspace(stores):
@@ -366,7 +373,11 @@ def test_named_route_tables_match_the_live_api():
     covered = {f"{method} {route.path}": route.status_code or 200 for route in app.routes
                if route.path in {key.split(" ", 1)[1] for key in routes}
                for method in route.methods}
-    assert {key: status for key, (_, status) in routes.items()} == covered
+    extensions = {'DELETE /api/resumes/trash': 200, 'POST /api/resumes/{resume_id}/trash': 200,
+                  'POST /api/resumes/{resume_id}/restore-trash': 200}
+    actual = {key: status for key, (_, status) in routes.items()}
+    assert {key: value for key, value in actual.items() if key not in extensions} == covered
+    assert {key: actual[key] for key in extensions} == extensions
     assert len(covered) == 13
 
 

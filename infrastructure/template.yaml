@@ -601,72 +601,84 @@ Resources:
         Fn::Sub: /aws/lambda/ddg-backup-maintenance-${DDGSuffix}
       RetentionInDays: 7
   DDGBackupMaintenanceRole:
-    Type: AWS::IAM::Role
+    Type: 'AWS::IAM::Role'
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service: lambda.amazonaws.com
-          Action: sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: 'sts:AssumeRole'
       Policies:
-      - PolicyName: ddg-runtime
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource:
-              Fn::GetAtt:
-              - DDGBackupMaintenanceLogs
-              - Arn
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:DeleteItem
-            - dynamodb:Query
-            Resource:
-              Fn::GetAtt:
-              - DDGTable
-              - Arn
-            Condition:
-              ForAllValues:StringLike:
-                dynamodb:LeadingKeys:
-                - Fn::Sub: USER#${DDGOwnerSub}
-                - 'USER#tenant-*'
-          - Effect: Allow
-            Action:
-            - s3:GetObject
-            - s3:PutObject
-            - s3:DeleteObject
-            Resource:
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/assets/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/assets/*
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGBackupMaintenanceLogs
+                    - Arn
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:DeleteItem'
+                  - 'dynamodb:Query'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringLike':
+                    'dynamodb:LeadingKeys':
+                      - 'Fn::Sub': 'USER#${DDGOwnerSub}'
+                      - USER#tenant-*
+              - Effect: Allow
+                Action:
+                  - 's3:GetObject'
+                  - 's3:PutObject'
+                  - 's3:DeleteObject'
+                Resource:
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/exports/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/originals/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/assets/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/assets/*'
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:Query'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringEquals':
+                    'dynamodb:LeadingKeys':
+                      - DDG#TENANTS
   DDGBackupMaintenanceFunction:
-    Type: AWS::Serverless::Function
+    Type: 'AWS::Serverless::Function'
     Properties:
       FunctionName:
-        Fn::Sub: ddg-backup-maintenance-${DDGSuffix}
+        'Fn::Sub': 'ddg-backup-maintenance-${DDGSuffix}'
       Description: Dynamic Document Generation (DDG) API
       CodeUri: ../backend/lambdas/ddg-backup-maintenance/
       Handler: lambda_function.lambda_handler
       Runtime: python3.13
       Architectures:
-      - x86_64
-      Timeout: 24
+        - x86_64
+      Timeout: 120
       MemorySize: 512
       Role:
-        Fn::GetAtt:
-        - DDGBackupMaintenanceRole
-        - Arn
+        'Fn::GetAtt':
+          - DDGBackupMaintenanceRole
+          - Arn
       Environment:
         Variables:
           DDG_TABLE:
@@ -677,17 +689,19 @@ Resources:
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
-            Fn::If:
-            - UseExternalCognito
-            - Ref: DDGExternalCognitoOwnerSub
-            - Ref: DDGOwnerSub
+            'Fn::If':
+              - UseExternalCognito
+              - Ref: DDGExternalCognitoOwnerSub
+              - Ref: DDGOwnerSub
           DDG_ORIGIN:
-            Fn::Sub: https://${DDGDistribution.DomainName}
+            'Fn::Sub': 'https://${DDGDistribution.DomainName}'
           DDG_CLIENT_ID:
-            Fn::If:
-            - UseExternalCognito
-            - Ref: DDGExternalCognitoClientId
-            - Ref: DDGUserPoolClient
+            'Fn::If':
+              - UseExternalCognito
+              - Ref: DDGExternalCognitoClientId
+              - Ref: DDGUserPoolClient
+          DDG_TRASH_RULE_ARN:
+            'Fn::Sub': 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/ddg-trash-${DDGSuffix}'
       Events:
         GetBackupManifest:
           Type: HttpApi
@@ -702,7 +716,7 @@ Resources:
             ApiId:
               Ref: DDGApi
             Method: GET
-            Path: /api/backup/{collection}
+            Path: '/api/backup/{collection}'
         StageBackupFile:
           Type: HttpApi
           Properties:
@@ -724,10 +738,17 @@ Resources:
               Ref: DDGApi
             Method: POST
             Path: /api/maintenance/abandoned-uploads
+        PurgeTrash:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: DDGApi
+            Method: POST
+            Path: /api/maintenance/trash
       Tags:
         Project: Dynamic Document Generation DDG
       Layers:
-      - Ref: DDGCommonLayer
+        - Ref: DDGCommonLayer
   DDGExportsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -735,51 +756,52 @@ Resources:
         Fn::Sub: /aws/lambda/ddg-exports-${DDGSuffix}
       RetentionInDays: 7
   DDGExportsRole:
-    Type: AWS::IAM::Role
+    Type: 'AWS::IAM::Role'
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service: lambda.amazonaws.com
-          Action: sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: 'sts:AssumeRole'
       Policies:
-      - PolicyName: ddg-runtime
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource:
-              Fn::GetAtt:
-              - DDGExportsLogs
-              - Arn
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:DeleteItem
-            - dynamodb:Query
-            Resource:
-              Fn::GetAtt:
-              - DDGTable
-              - Arn
-            Condition:
-              ForAllValues:StringLike:
-                dynamodb:LeadingKeys:
-                - Fn::Sub: USER#${DDGOwnerSub}
-                - 'USER#tenant-*'
-          - Effect: Allow
-            Action:
-            - s3:GetObject
-            - s3:PutObject
-            - s3:DeleteObject
-            Resource:
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGExportsLogs
+                    - Arn
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:DeleteItem'
+                  - 'dynamodb:Query'
+                  - 'dynamodb:ConditionCheckItem'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringLike':
+                    'dynamodb:LeadingKeys':
+                      - 'Fn::Sub': 'USER#${DDGOwnerSub}'
+                      - USER#tenant-*
+              - Effect: Allow
+                Action:
+                  - 's3:GetObject'
+                  - 's3:PutObject'
+                  - 's3:DeleteObject'
+                Resource:
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/exports/*'
   DDGExportsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -958,51 +980,52 @@ Resources:
         Fn::Sub: /aws/lambda/ddg-originals-${DDGSuffix}
       RetentionInDays: 7
   DDGOriginalsRole:
-    Type: AWS::IAM::Role
+    Type: 'AWS::IAM::Role'
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service: lambda.amazonaws.com
-          Action: sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: 'sts:AssumeRole'
       Policies:
-      - PolicyName: ddg-runtime
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource:
-              Fn::GetAtt:
-              - DDGOriginalsLogs
-              - Arn
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:DeleteItem
-            - dynamodb:Query
-            Resource:
-              Fn::GetAtt:
-              - DDGTable
-              - Arn
-            Condition:
-              ForAllValues:StringLike:
-                dynamodb:LeadingKeys:
-                - Fn::Sub: USER#${DDGOwnerSub}
-                - 'USER#tenant-*'
-          - Effect: Allow
-            Action:
-            - s3:GetObject
-            - s3:PutObject
-            - s3:DeleteObject
-            Resource:
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGOriginalsLogs
+                    - Arn
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:DeleteItem'
+                  - 'dynamodb:Query'
+                  - 'dynamodb:ConditionCheckItem'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringLike':
+                    'dynamodb:LeadingKeys':
+                      - 'Fn::Sub': 'USER#${DDGOwnerSub}'
+                      - USER#tenant-*
+              - Effect: Allow
+                Action:
+                  - 's3:GetObject'
+                  - 's3:PutObject'
+                  - 's3:DeleteObject'
+                Resource:
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/originals/*'
   DDGOriginalsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1210,68 +1233,80 @@ Resources:
         Fn::Sub: /aws/lambda/ddg-resumes-${DDGSuffix}
       RetentionInDays: 7
   DDGResumesRole:
-    Type: AWS::IAM::Role
+    Type: 'AWS::IAM::Role'
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service: lambda.amazonaws.com
-          Action: sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: 'sts:AssumeRole'
       Policies:
-      - PolicyName: ddg-runtime
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource:
-              Fn::GetAtt:
-              - DDGResumesLogs
-              - Arn
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:DeleteItem
-            - dynamodb:Query
-            Resource:
-              Fn::GetAtt:
-              - DDGTable
-              - Arn
-            Condition:
-              ForAllValues:StringLike:
-                dynamodb:LeadingKeys:
-                - Fn::Sub: USER#${DDGOwnerSub}
-                - 'USER#tenant-*'
-          - Effect: Allow
-            Action:
-            - s3:DeleteObject
-            Resource:
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/exports/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*
-            - Fn::Sub: ${DDGDataBucket.Arn}/users/tenant-*/originals/*
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGResumesLogs
+                    - Arn
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:DeleteItem'
+                  - 'dynamodb:Query'
+                  - 'dynamodb:ConditionCheckItem'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringLike':
+                    'dynamodb:LeadingKeys':
+                      - 'Fn::Sub': 'USER#${DDGOwnerSub}'
+                      - USER#tenant-*
+              - Effect: Allow
+                Action:
+                  - 's3:DeleteObject'
+                Resource:
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/exports/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/exports/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/${DDGOwnerSub}/originals/*'
+                  - 'Fn::Sub': '${DDGDataBucket.Arn}/users/tenant-*/originals/*'
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:PutItem'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringEquals':
+                    'dynamodb:LeadingKeys':
+                      - DDG#TENANTS
   DDGResumesFunction:
-    Type: AWS::Serverless::Function
+    Type: 'AWS::Serverless::Function'
     Properties:
       FunctionName:
-        Fn::Sub: ddg-resumes-${DDGSuffix}
+        'Fn::Sub': 'ddg-resumes-${DDGSuffix}'
       Description: Dynamic Document Generation (DDG) API
       CodeUri: ../backend/lambdas/ddg-resumes/
       Handler: lambda_function.lambda_handler
       Runtime: python3.13
       Architectures:
-      - x86_64
+        - x86_64
       Timeout: 24
       MemorySize: 512
       Role:
-        Fn::GetAtt:
-        - DDGResumesRole
-        - Arn
+        'Fn::GetAtt':
+          - DDGResumesRole
+          - Arn
       Environment:
         Variables:
           DDG_TABLE:
@@ -1282,17 +1317,17 @@ Resources:
           DDG_OWNER_SUB:
             Ref: DDGOwnerSub
           DDG_AUTH_OWNER_SUB:
-            Fn::If:
-            - UseExternalCognito
-            - Ref: DDGExternalCognitoOwnerSub
-            - Ref: DDGOwnerSub
+            'Fn::If':
+              - UseExternalCognito
+              - Ref: DDGExternalCognitoOwnerSub
+              - Ref: DDGOwnerSub
           DDG_ORIGIN:
-            Fn::Sub: https://${DDGDistribution.DomainName}
+            'Fn::Sub': 'https://${DDGDistribution.DomainName}'
           DDG_CLIENT_ID:
-            Fn::If:
-            - UseExternalCognito
-            - Ref: DDGExternalCognitoClientId
-            - Ref: DDGUserPoolClient
+            'Fn::If':
+              - UseExternalCognito
+              - Ref: DDGExternalCognitoClientId
+              - Ref: DDGUserPoolClient
       Events:
         ListResumes:
           Type: HttpApi
@@ -1314,39 +1349,60 @@ Resources:
             ApiId:
               Ref: DDGApi
             Method: GET
-            Path: /api/resumes/{resume_id}
+            Path: '/api/resumes/{resume_id}'
         UpdateResume:
           Type: HttpApi
           Properties:
             ApiId:
               Ref: DDGApi
             Method: PUT
-            Path: /api/resumes/{resume_id}
+            Path: '/api/resumes/{resume_id}'
         DeleteResume:
           Type: HttpApi
           Properties:
             ApiId:
               Ref: DDGApi
             Method: DELETE
-            Path: /api/resumes/{resume_id}
+            Path: '/api/resumes/{resume_id}'
         DuplicateResume:
           Type: HttpApi
           Properties:
             ApiId:
               Ref: DDGApi
             Method: POST
-            Path: /api/resumes/{resume_id}/duplicate
+            Path: '/api/resumes/{resume_id}/duplicate'
         CopyResumeSections:
           Type: HttpApi
           Properties:
             ApiId:
               Ref: DDGApi
             Method: POST
-            Path: /api/resumes/{resume_id}/copy-sections
+            Path: '/api/resumes/{resume_id}/copy-sections'
+        TrashResume:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: DDGApi
+            Method: POST
+            Path: '/api/resumes/{resume_id}/trash'
+        RestoreTrash:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: DDGApi
+            Method: POST
+            Path: '/api/resumes/{resume_id}/restore-trash'
+        EmptyTrash:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: DDGApi
+            Method: DELETE
+            Path: /api/resumes/trash
       Tags:
         Project: Dynamic Document Generation DDG
       Layers:
-      - Ref: DDGCommonLayer
+        - Ref: DDGCommonLayer
   DDGRevisionsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -1354,42 +1410,43 @@ Resources:
         Fn::Sub: /aws/lambda/ddg-revisions-${DDGSuffix}
       RetentionInDays: 7
   DDGRevisionsRole:
-    Type: AWS::IAM::Role
+    Type: 'AWS::IAM::Role'
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-        - Effect: Allow
-          Principal:
-            Service: lambda.amazonaws.com
-          Action: sts:AssumeRole
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: 'sts:AssumeRole'
       Policies:
-      - PolicyName: ddg-runtime
-        PolicyDocument:
-          Version: '2012-10-17'
-          Statement:
-          - Effect: Allow
-            Action:
-            - logs:CreateLogStream
-            - logs:PutLogEvents
-            Resource:
-              Fn::GetAtt:
-              - DDGRevisionsLogs
-              - Arn
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:Query
-            Resource:
-              Fn::GetAtt:
-              - DDGTable
-              - Arn
-            Condition:
-              ForAllValues:StringLike:
-                dynamodb:LeadingKeys:
-                - Fn::Sub: USER#${DDGOwnerSub}
-                - 'USER#tenant-*'
+        - PolicyName: ddg-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - 'logs:CreateLogStream'
+                  - 'logs:PutLogEvents'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGRevisionsLogs
+                    - Arn
+              - Effect: Allow
+                Action:
+                  - 'dynamodb:GetItem'
+                  - 'dynamodb:PutItem'
+                  - 'dynamodb:Query'
+                  - 'dynamodb:ConditionCheckItem'
+                Resource:
+                  'Fn::GetAtt':
+                    - DDGTable
+                    - Arn
+                Condition:
+                  'ForAllValues:StringLike':
+                    'dynamodb:LeadingKeys':
+                      - 'Fn::Sub': 'USER#${DDGOwnerSub}'
+                      - USER#tenant-*
   DDGRevisionsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -1540,6 +1597,35 @@ Resources:
         Project: Dynamic Document Generation DDG
       Layers:
       - Ref: DDGCommonLayer
+  DDGTrashDailyRule:
+    Type: 'AWS::Events::Rule'
+    Properties:
+      Name:
+        'Fn::Sub': 'ddg-trash-${DDGSuffix}'
+      ScheduleExpression: cron(15 3 * * ? *)
+      State: ENABLED
+      Targets:
+        - Arn:
+            'Fn::GetAtt':
+              - DDGBackupMaintenanceFunction
+              - Arn
+          Id: DDGTrashMaintenance
+          RetryPolicy:
+            MaximumRetryAttempts: 2
+            MaximumEventAgeInSeconds: 3600
+  DDGTrashInvokePermission:
+    Type: 'AWS::Lambda::Permission'
+    Properties:
+      Action: 'lambda:InvokeFunction'
+      FunctionName:
+        Ref: DDGBackupMaintenanceFunction
+      Principal: events.amazonaws.com
+      SourceArn:
+        'Fn::GetAtt':
+          - DDGTrashDailyRule
+          - Arn
+      SourceAccount:
+        Ref: 'AWS::AccountId'
 Outputs:
   DDGDataBucket:
     Description: Private storage for original documents, exported PDFs, and photos

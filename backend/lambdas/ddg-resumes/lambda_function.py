@@ -1,8 +1,54 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime, timedelta, timezone
 
 from ddg_common import http_utils as http
 from ddg_common.models import Draft, Id, Resume, Short, Update, serialize
 from ddg_common.storage import Conflict, iterate, now
+from ddg_common.trash import permanent_delete, purge_expired_trash, TRASH_DAYS
+
+
+class TrashChange(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    version: int = Field(ge=1)
+
+
+def move_to_trash(request):
+    body = request.body(TrashChange)
+    repo, owner = http.repository(), request.owner
+    key = 'RESUME#' + request.path['resume_id']
+    current = http.get_record(repo, owner, key)
+    if current['version'] != body.version: raise Conflict('The resume changed. Reload before retrying.')
+    if current.get('deletedAt'): return current
+    repo.register_owner(owner)
+    stamp = datetime.now(timezone.utc)
+    return repo.put(owner, key, {**current, 'deletedAt': stamp.isoformat(),
+        'purgeAt': (stamp + timedelta(days=TRASH_DAYS)).isoformat(),
+        'updatedAt': stamp.isoformat(), 'version': current['version'] + 1}, version=body.version)
+
+
+def restore_trash(request):
+    body = request.body(TrashChange)
+    repo, owner = http.repository(), request.owner
+    key = 'RESUME#' + request.path['resume_id']
+    current = http.get_record(repo, owner, key)
+    if current['version'] != body.version: raise Conflict('The resume changed. Reload before retrying.')
+    if not current.get('deletedAt'): return current
+    if datetime.fromisoformat(current['purgeAt'].replace('Z', '+00:00')) <= datetime.now(timezone.utc):
+        raise Conflict('This resume has reached its permanent deletion deadline.')
+    clean = {k: v for k, v in current.items() if k not in ('deletedAt', 'purgeAt')}
+    return repo.put(owner, key, {**clean, 'updatedAt': now(), 'version': current['version'] + 1}, version=body.version)
+
+
+def empty_trash(request):
+    if not request.flag('confirmed'): raise Conflict('Confirm permanent deletion of all items in Trash.')
+    repo, owner = http.repository(), request.owner
+    repo.register_owner(owner)
+    count = 0
+    for record in list(iterate(repo, owner, 'RESUME#')):
+        if record.get('deletedAt'):
+            permanent_delete(repo, owner, record['id'], cascade=True, detach=True)
+            count += 1
+    return {'purged': count}
 
 
 class ResumeCreate(Draft):
@@ -32,19 +78,23 @@ def validate_photo(repo, owner, snapshot):
 def add_resume(repo, owner, resume_id, draft):
     validate_photo(repo, owner, draft.snapshot)
     if draft.masterId:
-        http.get_record(repo, owner, f"RESUME#{draft.masterId}")
+        parent = http.get_record(repo, owner, f"RESUME#{draft.masterId}")
+        if parent.get('deletedAt'): raise Conflict('Restore the master before creating a branch.')
+    else: parent = None
     stamp = now()
-    return repo.put(owner, f"RESUME#{resume_id}", {
+    return repo.create_linked(owner, f"RESUME#{resume_id}", {
         **serialize(draft), "id": resume_id, "createdAt": stamp, "updatedAt": stamp, "version": 1,
-    }, create=True)
+    }, parent)
 
 
 def list_resumes(request):
+    purge_expired_trash(http.repository(), request.owner)
     return http.listing(http.repository(), request.owner, "RESUME#", request.query.get("cursor"))
 
 
 def create_resume(request):
     body = request.body(ResumeCreate)
+    if body.id == 'trash': raise http.HttpError(422, 'This resume identifier is reserved.')
     repo = http.repository()
     existing = repo.get(request.owner, f"RESUME#{body.id}")
     draft = Draft.model_validate(body.model_dump(exclude={"id"}))
@@ -122,30 +172,20 @@ def remove_attachment(repo, owner, resume_id, record, original):
 
 
 def delete_resume(request):
-    cascade = request.flag("cascade")
-    repo, owner = http.repository(), request.owner
-    resume_id = request.path["resume_id"]
-    key = f"RESUME#{resume_id}"
-    record = repo.get(owner, key)
-    if record is None:
-        return
-    if any(item["masterId"] == resume_id for item in iterate(repo, owner, "RESUME#")):
-        raise Conflict("Delete associated variants before deleting their master resume.")
-    exports = list(iterate(repo, owner, f"EXPORT#{resume_id}#"))
-    originals = list(iterate(repo, owner, f"ORIGINAL#{resume_id}#"))
-    revisions = list(iterate(repo, owner, f"REVISION#{resume_id}#"))
-    if (exports or originals or revisions) and not cascade:
-        raise Conflict("Confirm deletion of this resume's saved revisions, PDFs, and original files.")
-    for item in exports:
-        remove_attachment(repo, owner, resume_id, item, original=False)
-    for item in originals:
-        remove_attachment(repo, owner, resume_id, item, original=True)
-    for item in revisions:
-        repo.delete(owner, f"REVISION#{resume_id}#{item['id']}", item)
-    repo.delete(owner, key, record)
+    # Legacy DELETE stays compatible; the UI uses POST /trash for recoverable removal.
+    http.repository().register_owner(request.owner)
+    if 'version' in request.query:
+        expected = TrashChange.model_validate({'version': request.query['version']}).version
+        current = http.repository().get(request.owner, 'RESUME#' + request.path['resume_id'])
+        if current and current['version'] != expected: raise Conflict('The resume changed. Review it before deleting.')
+    permanent_delete(http.repository(), request.owner, request.path['resume_id'],
+        cascade=request.flag('cascade'), detach=request.flag('detachBranches'))
 
 
 ROUTES = {
+    'DELETE /api/resumes/trash': (empty_trash, 200),
+    'POST /api/resumes/{resume_id}/trash': (move_to_trash, 200),
+    'POST /api/resumes/{resume_id}/restore-trash': (restore_trash, 200),
     "GET /api/resumes": (list_resumes, 200),
     "POST /api/resumes": (create_resume, 201),
     "GET /api/resumes/{resume_id}": (get_resume, 200),

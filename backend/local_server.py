@@ -28,7 +28,7 @@ class Workspace:
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             self.routes.update(module.ROUTES)
-        assert len(self.routes) == 40
+        assert len(self.routes) == 44
 
     def activate(self):
         http.repository = lambda: self.repo

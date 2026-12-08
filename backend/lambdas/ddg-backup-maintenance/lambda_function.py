@@ -7,6 +7,13 @@ from ddg_common.storage import Conflict, iterate, now
 from ddg_common.importer import MAX_IMPORT, MAX_TEXT, file_review, mapped
 from typing import Annotated
 from ddg_common.operations import *
+from ddg_common.trash import purge_expired_trash
+import os
+import re
+
+
+def purge_trash(request):
+    return {'purged': purge_expired_trash(http.repository(), request.owner)}
 
 
 def manifest(request):
@@ -83,6 +90,8 @@ def restore_backup(request):
                 raise http.HttpError(422, 'Archive contains duplicate identifiers.')
             seen.add(key)
             current = http.repository().get(user, key)
+            if current and current.get('_purging'):
+                raise Conflict('Permanent deletion is in progress. Restore into a new identifier instead.')
             if is_file:
                 data['storageKey'] = relative_file_key(data)
                 if current and current.get('_deleting'):
@@ -106,6 +115,7 @@ def restore_backup(request):
     current_settings = http.repository().get(user, 'SETTINGS')
     if body.mode == 'replace' or current_settings is None:
         writes.append(('SETTINGS', serialize(backup.settings), current_settings))
+    if any(r.deletedAt for r in backup.resumes): http.repository().register_owner(user)
     http.repository().restore(user, writes)
     for key, record in stages:
         try:
@@ -138,6 +148,7 @@ def clean_pending(request):
     return {'removed': removed}
 
 ROUTES = {
+    'POST /api/maintenance/trash': (purge_trash, 200),
     'GET /api/backup/manifest': (manifest, 200),
     'GET /api/backup/{collection}': (backup_page, 200),
     'POST /api/backup/stage': (stage_file, 200),
@@ -146,4 +157,19 @@ ROUTES = {
 }
 
 def lambda_handler(event, context):
+    rule = os.getenv('DDG_TRASH_RULE_ARN')
+    if rule and event.get('source') == 'aws.events' and event.get('detail-type') == 'Scheduled Event' and event.get('resources') == [rule]:
+        repo = http.repository()
+        owners = {os.environ['DDG_OWNER_SUB'], *repo.owners()}
+        purged = 0
+        failures = 0
+        for owner in owners:
+            if owner != os.environ['DDG_OWNER_SUB'] and not re.fullmatch(r'tenant-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', owner):
+                continue
+            try: purged += purge_expired_trash(repo, owner)
+            except Exception as error:
+                http.log.error('Scheduled trash cleanup failed (%s)', type(error).__name__)
+                failures += 1
+        if failures: raise RuntimeError('Scheduled trash cleanup requires a retry.')
+        return {'purged': purged, 'workspaces': len(owners)}
     return http.dispatch(event, ROUTES)

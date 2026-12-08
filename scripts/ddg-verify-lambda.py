@@ -34,6 +34,6 @@ for folder in sorted((root / "backend/lambdas").iterdir()):
                       and any(isinstance(t, ast.Name) and t.id == "ROUTES" for t in n.targets))
         route_count += len(routes.keys)
     print(package.name, hashlib.sha256(package.read_bytes()).hexdigest())
-assert route_count == 40, route_count
-print("Verified nine function ZIPs, shared Linux x86-64 layer and 40 routes.")
+assert route_count == 44, route_count
+print("Verified nine function ZIPs, shared Linux x86-64 layer and 44 routes.")
 print(layer_path.name, hashlib.sha256(layer_path.read_bytes()).hexdigest())

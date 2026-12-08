@@ -448,3 +448,28 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
   .resume-options-sheet .dialog-body { padding: .5rem .75rem .85rem; }
   .resume-options-sheet .resume-option-items > button { min-height: 48px; font-size: .95rem; }
 }
+.trash-notice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.2rem; margin-bottom: 1rem; background: var(--subtle); border: 1px solid var(--line); border-radius: .9rem; }
+.trash-notice > div { flex: 1 1 16rem; }
+.trash-notice p { margin: .35rem 0 0; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+.trash-list { display: grid; gap: .85rem; }
+.trash-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.15rem; border: 1px solid var(--line); background: var(--surface); border-radius: .9rem; min-width: 0; }
+.trash-card > div:first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.trash-card strong { display: inline-block; margin-right: .7rem; }
+.trash-card p { margin: .65rem 0 0; font-size: .8rem; }
+.trash-card-actions, .trash-dialog-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.trash-countdown { color: var(--accent); font-weight: 600; }
+.trash-countdown.urgent { color: var(--danger); }
+.trash-caution { display: flex; align-items: center; gap: .75rem; padding: .9rem; border-radius: .75rem; background: var(--subtle); color: var(--accent); }
+.trash-caution > svg { flex-shrink: 0; }
+.trash-caution p { margin: 0; font-weight: 600; line-height: 1.5; }
+.trash-resume-name { font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; margin: 0; }
+.trash-branches { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; font-size: .85rem; }
+.trash-branches ul { max-height: 8rem; overflow: auto; padding-left: 1.2rem; }
+.trash-dialog-actions .primary { flex: 1 1 100%; }
+.trash-dialog-actions .danger-solid { background: #a12b43; color: #fff; border-color: #a12b43; }
+.filter-tabs { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 490px) {
+  .filter-tabs > button { font-size: .75rem; padding-inline: .6rem; }
+  .trash-card-actions { width: 100%; }
+  .trash-card-actions > button { flex: 1 1 auto; }
+}

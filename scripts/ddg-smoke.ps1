@@ -16,7 +16,7 @@ $api = $map.DDGApiUrl
 $apiId = ([uri]$api).Host.Split('.')[0]
 $routeResponse = aws apigatewayv2 get-routes --api-id $apiId --profile $Profile --region $Region --output json --no-cli-pager | ConvertFrom-Json
 if ($LASTEXITCODE -or !$routeResponse.Items) { throw 'Unable to read the deployed DDG routes.' }
-if ($routeResponse.Items.Count -ne 40) { throw 'Expected 40 DDG routes.' }
+if ($routeResponse.Items.Count -ne 44) { throw 'Expected 44 DDG routes.' }
 foreach ($route in $routeResponse.Items) {
     if ($route.RouteKey -notmatch '^(GET|POST|PUT|PATCH|DELETE) /api/' -or $route.RouteKey -match '\+\}' -or
         $route.AuthorizationType -ne 'JWT' -or !$route.AuthorizerId -or

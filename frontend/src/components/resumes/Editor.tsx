@@ -28,6 +28,14 @@ export function EditorRoute({ data }: { data: AppData }) {
     return () => { active = false; };
   }, [resumeId]);
   if (!state.resume) return state.error ? <Screen title={state.error}><button onClick={() => navigate('/dashboard')}>Back to resumes</button></Screen> : <LoadingScreen title="Opening resume…" editor />;
+  if (state.resume.deletedAt) return <Screen title="This resume is in Trash">
+    <p>{state.resume.name}</p><p>Your revisions, PDFs and original files can be recovered until {new Date(state.resume.purgeAt!).toLocaleString()}.</p>
+    {state.error && <p className="notice error" role="alert">{state.error}</p>}
+    <button className="primary" onClick={async () => {
+      try { const resume = await api<Resume>('/resumes/' + resumeId + '/restore-trash', 'POST', { version: state.resume!.version }); await data.reload(); setState({ resume }); }
+      catch (error) { setState(current => ({ ...current, error: errorText(error) })); }
+    }}>Restore from Trash</button><button onClick={() => navigate('/dashboard')}>Back to resumes</button>
+  </Screen>;
   return <Editor key={state.resume.id} initial={state.resume} data={data} />;
 }
 function Editor({ initial, data }: { initial: Resume; data: AppData }) {
@@ -69,7 +77,7 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
   const lineage = familyPath({ ...initial, ...draft }, data.resumes);
   const group = lineage[0]?.id ?? initial.id;
   const parent = data.resumes.find(resume => resume.id === draft.masterId);
-  const variants = data.resumes.filter(resume => familyPath(resume, data.resumes)[0]?.id === group);
+  const variants = data.resumes.filter(resume => !resume.deletedAt && familyPath(resume, data.resumes)[0]?.id === group);
   const updateSnapshot = (snapshot: Snapshot) => state.change({ ...draft, snapshot });
   const back = async (destination: string) => {
     if (state.dirty()) {
@@ -163,7 +171,7 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
               </div></details>
               <p className="muted recovery-note">Unsaved edits can be recovered in this browser. Recovery copies may contain personal information and are cleared on sign-out.</p>
             </>}
-            {tab === 'design' && <><h1>Resume design</h1><DesignEditor snapshot={snapshot} change={updateSnapshot} resumes={data.resumes.filter(resume => resume.id !== initial.id)} notify={notify} /></>}
+            {tab === 'design' && <><h1>Resume design</h1><DesignEditor snapshot={snapshot} change={updateSnapshot} resumes={data.resumes.filter(resume => resume.id !== initial.id && !resume.deletedAt)} notify={notify} /></>}
             {tab === 'quality' && <>
               <h1>ATS Readiness & Compatibility</h1>
               <AtsReadiness snapshot={snapshot} preview={preview.shown} renderError={renderError} pending={preview.pending} />

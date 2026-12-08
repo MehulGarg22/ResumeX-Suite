@@ -64,8 +64,9 @@ export const snapshotSchema = z.object({ schemaVersion: z.literal(1), templateVe
 export const draftSchema = z.object({
   name: short.min(1), masterId: identifier.nullable(), archived: z.boolean(), targetRole: short,
   targetCompany: short, jobDescription: field, notes: field, filename: short, snapshot: snapshotSchema,
-});
-export const resumeSchema = draftSchema.extend({ id: identifier, createdAt: instant, updatedAt: instant, version: z.number().int().positive() });
+}).strict();
+export const resumeSchema = draftSchema.extend({ id: identifier, createdAt: instant, updatedAt: instant, version: z.number().int().positive(), deletedAt: instant.nullish(), purgeAt: instant.nullish() }).refine(resume =>
+  Boolean(resume.deletedAt) === Boolean(resume.purgeAt) && (!resume.deletedAt || Date.parse(resume.purgeAt!) - Date.parse(resume.deletedAt) === 20 * 86_400_000), 'Trash metadata must have a matching 20-day recovery window.');
 export const revisionSchema = z.object({ id: identifier, resumeId: identifier, name: short, notes: field, snapshot: snapshotSchema, createdAt: instant });
 export const fileInfoSchema = z.object({
   id: identifier, size: z.number().int().positive().max(8 * 1024 * 1024),
@@ -128,7 +129,7 @@ export const newSection = (kind: SectionKind): Section => ({
   breakBefore: false, mode: 'grouped', design: {}, entries: [newEntry()],
 });
 export function draftOf(resume: Resume): Draft {
-  const { id: _id, version: _version, createdAt: _created, updatedAt: _updated, ...draft } = resume;
+  const { id: _id, version: _version, createdAt: _created, updatedAt: _updated, deletedAt: _deleted, purgeAt: _purge, ...draft } = resume;
   return draft;
 }
 export function order<T>(items: T[], from: number, to: number) {

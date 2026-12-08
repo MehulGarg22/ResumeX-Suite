@@ -49,6 +49,32 @@ class Dynamo:
         item = self.client.get_item(TableName=self.table, Key=key_for(owner, key), ConsistentRead=True).get("Item")
         return json.loads(item["data"]["S"]) if item else None
 
+    def register_owner(self, owner):
+        self.client.put_item(TableName=self.table, Item={"PK": {"S": "DDG#TENANTS"}, "SK": {"S": "OWNER#" + owner}})
+
+    def owners(self):
+        cursor = None
+        while True:
+            params = dict(TableName=self.table, KeyConditionExpression="PK = :p", ExpressionAttributeValues={":p": {"S": "DDG#TENANTS"}}, ConsistentRead=True)
+            if cursor: params['ExclusiveStartKey'] = cursor
+            page = self.client.query(**params)
+            for item in page['Items']: yield item['SK']['S'].removeprefix('OWNER#')
+            cursor = page.get('LastEvaluatedKey')
+            if not cursor: break
+
+    def create_linked(self, owner, key, data, parent):
+        if not parent: return self.put(owner, key, data, create=True)
+        item = {**key_for(owner, key), 'data': {'S': packed(data)}}
+        if 'version' in data: item['version'] = {'N': str(data['version'])}
+        try:
+            self.client.transact_write_items(TransactItems=[{'ConditionCheck': {
+                'TableName': self.table, 'Key': key_for(owner, 'RESUME#' + parent['id']),
+                'ConditionExpression': '#data = :prior', 'ExpressionAttributeNames': {'#data': 'data'},
+                'ExpressionAttributeValues': {':prior': {'S': packed(parent)}}}},
+                {'Put': {'TableName': self.table, 'Item': item, 'ConditionExpression': 'attribute_not_exists(SK)'}}])
+        except self.client.exceptions.TransactionCanceledException as error:
+            raise Conflict('The parent resume changed. Reload before retrying.') from error
+
     def page(self, owner, prefix, after=None, size=25):
         params = {
             "TableName": self.table, "ConsistentRead": True,
@@ -63,6 +89,11 @@ class Dynamo:
         return [json.loads(item["data"]["S"]) for item in result["Items"]], cursor
 
     def put(self, owner, key, data, *, create=False, version=None, prior=None):
+        if create and key.startswith(('REVISION#', 'EXPORT#', 'ORIGINAL#')):
+            parent = self.get(owner, 'RESUME#' + data['resumeId'])
+            if not parent or parent.get('deletedAt') or parent.get('_purging'):
+                raise Conflict('Restore the resume before changing its files or revisions.')
+            return self.create_linked(owner, key, data, parent)
         value = packed(data)
         params = {"Item": {**key_for(owner, key), "data": {"S": value}}}
         if "version" in data:
@@ -118,6 +149,19 @@ class Memory:
     def __init__(self):
         self.data = {}
         self.lock = RLock()
+        self.tenant_owners = set()
+
+    def register_owner(self, owner):
+        self.tenant_owners.add(owner)
+
+    def owners(self):
+        return iter(self.tenant_owners)
+
+    def create_linked(self, owner, key, data, parent):
+        with self.lock:
+            if parent and self.get(owner, 'RESUME#' + parent['id']) != parent:
+                raise Conflict('The parent resume changed. Reload before retrying.')
+            return self.put(owner, key, data, create=True)
 
     def get(self, owner, key):
         with self.lock:
@@ -131,6 +175,10 @@ class Memory:
 
     def put(self, owner, key, data, *, create=False, version=None, prior=None):
         with self.lock:
+            if create and key.startswith(('REVISION#', 'EXPORT#', 'ORIGINAL#')):
+                parent = self.get(owner, 'RESUME#' + data['resumeId'])
+                if not parent or parent.get('deletedAt') or parent.get('_purging'):
+                    raise Conflict('Restore the resume before changing its files or revisions.')
             current = self.get(owner, key)
             if (create and current is not None) or (version is not None and (current or {}).get("version") != version) or (prior is not None and prior != current):
                 raise Conflict("The record changed. Reload and review the current version.")

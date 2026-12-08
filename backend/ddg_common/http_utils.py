@@ -94,6 +94,8 @@ def get_record(repo, owner, key):
     item = repo.get(owner, key)
     if item is None:
         raise HttpError(404, "Record not found.")
+    if item.get('_purging'):
+        raise Conflict('Permanent deletion is in progress.')
     return item
 
 
@@ -101,7 +103,7 @@ def listing(repo, owner, prefix, cursor=None):
     if cursor and (not cursor.startswith(prefix) or len(cursor) > 260):
         raise HttpError(422, "Invalid pagination cursor.")
     items, next_cursor = repo.page(owner, prefix, cursor)
-    return {"items": [item for item in items if not item.get("_deleting")], "cursor": next_cursor}
+    return {"items": [item for item in items if not item.get("_deleting") and not item.get('_purging')], "cursor": next_cursor}
 
 
 def match_route(event, routes):
@@ -146,6 +148,15 @@ def dispatch(event, routes):
             raise HttpError(400, "Expected HTTP API payload version 2.0.")
         owner = require_owner(event)
         handler, status, path = match_route(event, routes)
+        if 'resume_id' in path:
+            resume = repository().get(owner, 'RESUME#' + path['resume_id'])
+            method = event['requestContext']['http']['method']
+            raw = event.get('rawPath', '')
+            lifecycle = raw.endswith(('/trash', '/restore-trash')) or method == 'DELETE' and not any(k in path for k in ('revision_id', 'export_id', 'original_id'))
+            if resume and resume.get('_purging') and not lifecycle:
+                raise Conflict('Permanent deletion is in progress.')
+            if resume and resume.get('deletedAt') and method != 'GET' and not lifecycle:
+                raise Conflict('Restore the resume from Trash before editing it.')
         query = (dict(parse_qsl(event["rawQueryString"], keep_blank_values=True)) if event.get("rawQueryString")
                  else event.get("queryStringParameters") or {})
         payload = handler(Request(owner, path, query, body_bytes(event), incoming))

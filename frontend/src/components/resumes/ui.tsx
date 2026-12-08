@@ -77,7 +77,7 @@ export function SplitHandle({ value, change }: { value: number; change: (value: 
     }}><span aria-hidden="true" /></div>;
 }
 
-export function Dialog({ title, children, close, wide = false, className = '', closeOnBackdrop = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean; className?: string; closeOnBackdrop?: boolean }) {
+export function Dialog({ title, children, close, wide = false, className = '', closeOnBackdrop = false, role = 'dialog' }: { title: string; children: ReactNode; close: () => void; wide?: boolean; className?: string; closeOnBackdrop?: boolean; role?: 'dialog' | 'alertdialog' }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const label = useRef(close);
@@ -95,7 +95,7 @@ export function Dialog({ title, children, close, wide = false, className = '', c
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, []);
-  return <dialog ref={ref} className={['dialog', wide ? 'wide' : '', className].filter(Boolean).join(' ')} aria-labelledby={titleId} onClick={event => {
+  return <dialog ref={ref} role={role} className={['dialog', wide ? 'wide' : '', className].filter(Boolean).join(' ')} aria-labelledby={titleId} onClick={event => {
     if (!closeOnBackdrop || event.target !== event.currentTarget) return;
     const box = event.currentTarget.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
