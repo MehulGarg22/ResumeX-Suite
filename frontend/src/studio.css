@@ -424,10 +424,12 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
   .dialog-body { padding: .8rem; }
 }
 @media (max-width: 420px) {
-  .editor-actions { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 44px); gap: .25rem; }
-  .editor-actions .save-status { font-size: .6rem; overflow-wrap: anywhere; }
+  .editor-actions { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: .25rem; }
+  .editor-actions .save-status { grid-column: 1 / -1; justify-self: start; font-size: .65rem; white-space: nowrap; }
   .editor-actions > button { padding: .4rem; }
   .editor-actions .primary > span { display: none; }
   .library-overview > div { padding: .7rem .45rem; }
   .cert-layout-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.full-window-preview { height: min(75dvh, 56rem); min-width: 0; }
+.full-window-preview > .viewer { height: 100%; }

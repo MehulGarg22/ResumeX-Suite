@@ -6,6 +6,7 @@ import { errorText } from '../../services/api';
 import { safeUrl, type Snapshot } from '../../models/resume';
 import { renderResume } from './pdf';
 import { LoadingMark, LoadingState } from './LoadingState';
+import { Dialog } from './ui';
 
 GlobalWorkerOptions.workerSrc = process.env.PUBLIC_URL + '/pdf.worker.min.mjs';
 export type Capture = { snapshot: Snapshot; blob: Blob; pageCount: number; blankPages: number[]; overlapPages?: number[]; clippedPages?: number[] };
@@ -73,14 +74,15 @@ export function usePreview(snapshot: Snapshot, photo?: string, photoReady = true
   return { shown, pending, error, capture };
 }
 
-export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pending?: boolean; error?: string }) {
+export function PdfViewer({ blob, pending = false, error, allowFullscreen = true, initialPage = 1 }: { blob?: Blob; pending?: boolean; error?: string; allowFullscreen?: boolean; initialPage?: number }) {
   const container = useRef<HTMLDivElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textLayer = useRef<HTMLDivElement>(null);
   const links = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy>();
-  const [index, setIndex] = useState(1);
+  const [index, setIndex] = useState(initialPage);
+  const [fullWindow, setFullWindow] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState<'width' | 'page' | 'manual'>('width');
   const [viewport, setViewport] = useState({ width: 520, height: 680 });
@@ -160,7 +162,7 @@ export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pendi
     setZoom(Math.min(2.5, Math.max(0.35, (fit === 'manual' ? zoom : Math.min(1, viewport.width / 595)) + by)));
     setFit('manual');
   };
-  return <section className="viewer" ref={container} aria-label="PDF preview">
+  return <><section className="viewer" ref={container} aria-label="PDF preview">
     <div className="viewer-bar">
       <div className="viewer-controls">
         <button className="icon" title="Previous page" aria-label="Previous page" disabled={index <= 1} onClick={() => setIndex(index - 1)}><ChevronLeft /></button>
@@ -174,10 +176,11 @@ export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pendi
           <option value="width">Fit width</option><option value="page">Fit page</option><option value="manual">{Math.round(zoom * 100)}%</option>
         </select>
         <button className="icon" aria-label="Zoom in" title="Zoom in" onClick={() => setScale(0.15)}><Plus /></button>
-        <button className="icon" aria-label="Full screen" title="Full screen" onClick={() => {
-          const task = window.document.fullscreenElement ? window.document.exitFullscreen() : container.current?.requestFullscreen();
-          void task?.catch(error => setFailure(errorText(error)));
-        }}><Expand /></button>
+        {allowFullscreen && <button className="icon" aria-label="Full screen" title="Full screen" onClick={() => {
+          if (!window.document.fullscreenEnabled || !container.current?.requestFullscreen) { setFullWindow(true); return; }
+          const task = window.document.fullscreenElement ? window.document.exitFullscreen() : container.current.requestFullscreen();
+          void task.catch(() => setFullWindow(true));
+        }}><Expand /></button>}
       </div>
     </div>
     {(error || failure) && <p className="notice error" role="alert">{error || failure}</p>}
@@ -185,5 +188,9 @@ export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pendi
       {blob ? <div className="pdf-page"><canvas ref={canvas} aria-label={'Resume page ' + index} /><div ref={textLayer} className="textLayer" /><div ref={links} className="pdf-links" /></div>
         : <div className="preview-empty">{error || failure ? 'Correct the design or content to retry.' : <><LoadingState title="Preparing your document…" description="Typesetting your content into a selectable PDF." /><div className="pdf-skeleton" aria-hidden="true"><i /><i /><i /><i /><i /></div></>}</div>}
     </div>
-  </section>;
+  </section>
+    {fullWindow && <Dialog title="Expanded PDF preview" wide close={() => setFullWindow(false)}><div className="full-window-preview">
+      <PdfViewer blob={blob} pending={pending} error={error} allowFullscreen={false} initialPage={index} />
+    </div></Dialog>}
+  </>;
 }
