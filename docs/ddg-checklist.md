@@ -1,5 +1,17 @@
 # DDG implementation and verification
 
+## Authorized local-to-cloud resume transfer — 9 December 2026
+
+- Verified the requested account's Cognito subject against the deployed storage
+  mapping and confirmed the AWS Free plan/credits before transferring data.
+- Imported one local resume with the existing merge restore handler. Cloud
+  read-back matched the validated source; existing cloud records and local copy
+  were unchanged. No local attachment/revision files existed to transfer.
+- Saved a portable ZIP in the existing private data bucket with AES256 encryption,
+  SHA256 verification and conditional creation. Private snapshot, archive and
+  receipt are excluded from Git under `.ddg-artifacts/private-backups/`.
+- No application build, infrastructure change or test suite was needed.
+
 ## Compact account page and explicit deletion confirmation — 9 December 2026
 
 - Permanent deletion of resumes, saved PDFs, originals, saved designs and
