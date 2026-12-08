@@ -3,6 +3,7 @@ import { Children, type ComponentProps, type CSSProperties, type ReactNode } fro
 import { type Design, type Entry, type Role, type Section, type Snapshot, type Span, type TemplateId, safeUrl } from '../../models/resume';
 import { dateLabel, defaultDateFormat, displayField, entryFields, hasEntry, hasSection, personalFields } from './fields';
 import { linkPlatform, platformPaths } from './linkPlatforms';
+import { certificationCellWidth } from './certificationLayout';
 
 import inter400Normal from '../../fonts/inter/inter-latin-400-normal.woff';
 import inter400Italic from '../../fonts/inter/inter-latin-400-italic.woff';
@@ -269,26 +270,61 @@ function entryBlocks(entry: Entry, section: Section, design: Design, template: T
   }
   return blocks;
 }
-function sectionBlocks(section: Section, design: Design, template: TemplateId): Block[] {
+function certificationBlocks(section: Section, design: Design, template: TemplateId, width: number): Block[] {
+  const entries = section.entries.filter(hasEntry);
+  const rule = section.design;
+  const mode = rule.certLayout ?? ((rule.entryLayout ?? design.entryLayout) === 'inline' ? 'compact' : 'rows');
+  const gapX = rule.certColumnGap ?? rule.entrySpacing ?? design.spacing.entry;
+  const gapY = rule.certRowGap ?? rule.entrySpacing ?? design.spacing.entry;
+  const before = rule.entrySpacing ?? design.spacing.entry;
+  const separator = rule.certSeparator === 'pipe' ? '|' : rule.certSeparator === 'comma' ? ',' : rule.certSeparator === 'none' ? '' : bullet[rule.bullets ?? design.bullets];
+  const simple = (entry: Entry) => displayField(entry, 'title') &&
+    !Object.keys(entry.fields).some(key => !['title', 'website'].includes(key) && displayField(entry, key)) &&
+    !entry.paragraphs.some(block => block.spans.some(span => span.text.trim()));
+  if (mode === 'rows') {
+    return entries.flatMap((entry, index) => {
+      const blocks = entryBlocks(entry, section, design, template);
+      if (blocks.length) blocks[0] = { ...blocks[0], margin: index === 0 ? before : gapY };
+      return blocks;
+    });
+  }
+  if ((mode === 'compact' || mode === 'bubble') && entries.every(simple)) {
+    return [{ margin: before, content: <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: gapX, rowGap: gapY }}>
+      {entries.map((entry, index) => <View key={entry.id} style={{ flexDirection: 'row', maxWidth: '100%', ...(mode === 'bubble' ? { borderWidth: .6, borderColor: design.colors.divider, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 7 } : {}) }}>
+        <Styled role="body" design={design} style={{ flexShrink: 1 }}>
+          {mode === 'compact' && index > 0 && separator ? separator + ' ' : ''}
+          {contactLink({ label: displayField(entry, 'title'), href: displayField(entry, 'website'), icon: 'link' }, design, displayField(entry, 'title'))}{' '}
+        </Styled>{safeUrl(displayField(entry, 'website')) && <ExternalLinkMark href={displayField(entry, 'website')} color={design.colors.link} />}
+      </View>)}
+    </View> }];
+  }
+  const columns = mode === 'grid' ? rule.certColumns ?? 3 : 1;
+  const cellWidth = certificationCellWidth(width, columns, gapX);
+  const result: Block[] = [];
+  for (let start = 0; start < entries.length; start += columns) {
+    result.push({ margin: start === 0 ? before : gapY, content: <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      {entries.slice(start, start + columns).map((entry, index) => {
+        const blocks = entryBlocks(entry, section, design, template);
+        if (blocks.length) blocks[0] = { ...blocks[0], margin: 0 };
+        return <View key={entry.id} style={{ width: cellWidth, minWidth: 0, marginRight: index < columns - 1 ? gapX : 0,
+          ...(mode === 'bubble' ? { borderWidth: .6, borderColor: design.colors.divider, borderRadius: 8, padding: 7 } : {}) }}>
+          {blocks.map(blockView)}
+        </View>;
+      })}
+    </View> });
+  }
+  return result;
+}
+function sectionBlocks(section: Section, design: Design, template: TemplateId, width = points[design.size][0] - design.margins.left - design.margins.right): Block[] {
   const compact = template === 'compact-professional';
   const accent = section.design.divider ?? design.divider;
   const entries = section.entries.filter(hasEntry);
-  const inlineCertifications = section.kind === 'certifications' && (section.design.entryLayout ?? design.entryLayout) === 'inline' && entries.every(entry =>
-    displayField(entry, 'title') && !Object.keys(entry.fields).some(key => !['title', 'website'].includes(key) && displayField(entry, key)) &&
-    !entry.paragraphs.some(paragraph => paragraph.spans.some(span => span.text.trim())));
   return [{
     margin: section.design.spacing ?? design.spacing.section, keep: true,
     content: <View style={accent ? { borderBottomWidth: compact ? 1.2 : 0.75, borderBottomColor: design.colors.divider } : {}}>
       <Styled role="heading" design={design} heading={section.design} style={{ paddingBottom: design.spacing.heading, borderLeftColor: design.colors.accent, borderLeftWidth: accent && !compact ? 1.5 : 0, paddingLeft: accent && !compact ? 4 : 0 }}>{section.title}</Styled>
     </View>,
-  }, ...(inlineCertifications ? [{
-    margin: section.design.entrySpacing ?? design.spacing.entry, content: <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: section.design.entrySpacing ?? design.spacing.entry, rowGap: section.design.entrySpacing ?? design.spacing.entry }}>
-      {entries.map((entry, index) => <View key={entry.id} style={{ flexDirection: 'row', maxWidth: '100%' }}><Styled role="body" design={design} style={{ flexShrink: 1 }}>
-        {index > 0 ? (bullet[section.design.bullets ?? design.bullets] ? ' ' + bullet[section.design.bullets ?? design.bullets] + ' ' : ' ') : ''}
-        {contactLink({ label: displayField(entry, 'title'), href: displayField(entry, 'website'), icon: 'link' }, design, displayField(entry, 'title'))}
-        {' '}</Styled>{safeUrl(displayField(entry, 'website')) && <ExternalLinkMark href={displayField(entry, 'website')} color={design.colors.link} />}</View>)}
-    </View>,
-  }] : entries.flatMap(entry => entryBlocks(entry, section, design, template)))];
+  }, ...(section.kind === 'certifications' ? certificationBlocks(section, design, template, width) : entries.flatMap(entry => entryBlocks(entry, section, design, template)))];
 }
 const blockView = (block: Block, index: number) => <View key={index} minPresenceAhead={block.keep ? 16 : 0} style={{ paddingTop: block.margin ?? 0 }}>{block.content}</View>;
 function pageStyle(design: Design) {
@@ -389,8 +425,8 @@ export async function renderResume(snapshot: Snapshot, photo?: string) {
   const repeatHeight = design.repeatingHeader && hasName ? (await measure([{ content: repeatHeader }], width))[0] + design.spacing.heading : 0;
   const pages: ReactNode[] = [];
   for (const batch of batches) {
-    const main = batch.filter(section => section.column === 'main').flatMap(section => sectionBlocks(section, design, snapshot.template));
-    const sidebar = batch.filter(section => section.column === 'sidebar').flatMap(section => sectionBlocks(section, design, snapshot.template));
+    const main = batch.filter(section => section.column === 'main').flatMap(section => sectionBlocks(section, design, snapshot.template, mainWidth));
+    const sidebar = batch.filter(section => section.column === 'sidebar').flatMap(section => sectionBlocks(section, design, snapshot.template, sidebarWidth));
     const first = pages.length === 0;
     const capacity = (index: number) => height - (first && index === 0 ? headerHeight : repeatHeight) - 2;
     if (capacity(0) < 0 || capacity(1) < 0) throw new Error('The PDF header is taller than the page. Reduce the text size or margins.');

@@ -1,5 +1,46 @@
 # DDG Phase 2 handoff
 
+## Studio redesign, certification geometry and loading states — 9 December 2026
+
+Introduced the local ink/violet Studio stylesheet, split sign-in presentation,
+library navigation/metrics and editor section shortcuts. Nyaydesk was inspected
+read-only for reference; all changes stayed within DDG. No external fonts, new
+packages, paid services or production frontend builds were used.
+
+Certification layout controls are available directly in Content → Certifications
+and in Design → Section overrides. Grid supports 1–4 certificates per row with
+independent horizontal (0–48 pt) and vertical (0–32 pt) gaps. Rows, Compact and
+Bubble layouts retain all certificate fields; Compact supports bullet, pipe,
+comma or space-only separators. Zod/Pydantic have matching optional fields.
+Grid widths use PDF point geometry in both one- and two-column templates.
+Actual PDF.js text-layer positions confirmed four certificates on one row and
+three columns wrapping the fourth onto a second row in an isolated synthetic
+workspace. Existing records were not used for destructive visual testing.
+
+All previously plain-text startup/resume/PDF/import/backup/history/design/save
+loading states now share accessible status components, lightweight skeletons,
+reduced-motion support and a delayed connection hint. The HTML boot screen covers
+the pre-React interval. Appearance is applied before the first React paint to
+avoid light/dark flashes. Actual startup and mobile layouts were inspected;
+375px checks reported no document horizontal overflow.
+
+Verification: typecheck exit 0; Jest 5 suites / 18 tests passed (11.746 s);
+pytest 46 passed with the existing Starlette/httpx deprecation warning.
+Portable Linux artifacts and a rollback layer ZIP are retained locally, along
+with current artifact checksums. CloudFormation UPDATE_COMPLETE deployed only a
+new shared-layer version and its nine function references. All 40 Netlify API
+route/JWT/CORS checks and nine runtime probes passed. A synthetic nonexistent-record
+update confirmed cloud acceptance of all new layout fields without changing data.
+Free plan remained ACTIVE with USD 199.730307 credits, expiring 28 February 2027.
+No infrastructure source edits, account upgrade or new services were introduced.
+Frontend publication still requires the owner's GitHub push/Netlify deployment.
+
+The regular localhost backend was refreshed after saving and verifying a private
+backup of its resume, design preset and settings. Restored records match exactly;
+session/resumes/presets/settings return HTTP 200 through the existing frontend.
+Temporary visual-preview servers were stopped. This remains an in-memory local
+workspace; export a data backup before stopping it in future.
+
 ## Resume library tree — 9 December 2026
 
 Added a client-only Tree view, persisted in localStorage separately from the

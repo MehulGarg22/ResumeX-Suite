@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Expand, Minus, Plus } from 'lucide-react';
 import { errorText } from '../../services/api';
 import { safeUrl, type Snapshot } from '../../models/resume';
 import { renderResume } from './pdf';
+import { LoadingMark, LoadingState } from './LoadingState';
 
 GlobalWorkerOptions.workerSrc = process.env.PUBLIC_URL + '/pdf.worker.min.mjs';
 export type Capture = { snapshot: Snapshot; blob: Blob; pageCount: number; blankPages: number[]; overlapPages?: number[]; clippedPages?: number[] };
@@ -166,7 +167,7 @@ export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pendi
         <span className="page-count" aria-live="polite">{document ? index + ' / ' + document.numPages : '—'}</span>
         <button className="icon" title="Next page" aria-label="Next page" disabled={!document || index >= document.numPages} onClick={() => setIndex(index + 1)}><ChevronRight /></button>
       </div>
-      <span className="preview-status" role="status">{pending ? 'Updating preview…' : blob ? 'PDF preview' : 'Preview'}</span>
+      <span className="preview-status" role="status">{pending && <LoadingMark />}{pending ? 'Updating preview…' : blob ? 'PDF preview' : 'Preview'}</span>
       <div className="viewer-controls">
         <button className="icon" aria-label="Zoom out" title="Zoom out" onClick={() => setScale(-0.15)}><Minus /></button>
         <select aria-label="Preview zoom" value={fit} onChange={event => setFit(event.target.value as typeof fit)}>
@@ -182,7 +183,7 @@ export function PdfViewer({ blob, pending = false, error }: { blob?: Blob; pendi
     {(error || failure) && <p className="notice error" role="alert">{error || failure}</p>}
     <div className="viewer-workspace" ref={workspace}>
       {blob ? <div className="pdf-page"><canvas ref={canvas} aria-label={'Resume page ' + index} /><div ref={textLayer} className="textLayer" /><div ref={links} className="pdf-links" /></div>
-        : <div className="preview-empty">{error ? 'Correct the design or content to retry.' : 'Preparing the document…'}</div>}
+        : <div className="preview-empty">{error || failure ? 'Correct the design or content to retry.' : <><LoadingState title="Preparing your document…" description="Typesetting your content into a selectable PDF." /><div className="pdf-skeleton" aria-hidden="true"><i /><i /><i /><i /><i /></div></>}</div>}
     </div>
   </section>;
 }

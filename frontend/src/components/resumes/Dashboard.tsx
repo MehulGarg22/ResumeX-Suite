@@ -9,6 +9,7 @@ import { newDraft, templateFor, templates } from './templates';
 import { BackupDialog, ImportDialog } from './transfer';
 import { BranchDialog, Dialog, SelectField, TextField } from './ui';
 import { Header, type AppData } from './WorkspaceLayout';
+import { LoadingState } from './LoadingState';
 import { companyBranch, createResume, editableCopy, familyPath, resumeForest, type ResumeNode } from './resumeActions';
 
 const formatDate = (time: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(time));
@@ -132,14 +133,32 @@ export function Dashboard({ data }: { data: AppData }) {
       {node.children.length > 0 && <ul id={'tree-children-' + resume.id} className="tree-children" hidden={!expanded}>{node.children.map(child => treeNode(child, depth + 1, root))}</ul>}
     </li>;
   };
-  return <><Header data={data} /><main className="dashboard">
+  return <><Header data={data} /><main className="dashboard library-shell">
+    <aside className="library-sidebar" aria-label="Workspace navigation">
+      <span className="eyebrow">YOUR WORKSPACE</span>
+      <button className="sidebar-item selected" onClick={() => { setQuery(''); setArchived(false); setTrack('all'); }}><LayoutGrid /> Resume library <span>{resumes.length}</span></button>
+      <button className="sidebar-item" onClick={() => { setName(''); setTemplate('classic'); setModal('create'); }}><FilePlus2 /> Choose a template</button>
+      <button className="sidebar-item" onClick={() => setModal('import')}><Upload /> Import a document</button>
+      <div className="sidebar-tracks"><span className="eyebrow">PROFILE TRACKS</span>
+        {forest.length ? forest.map(({ resume }) => <button key={resume.id} data-form-tone={toneFor(resume)} onClick={() => { changeView('tree'); setTrack(resume.id); }}><span className="track-dot" />{resume.name}<small>{(descendants.get(resume.id) ?? 0) + 1}</small></button>) : <p className="muted">Your master profiles will appear here.</p>}
+      </div>
+      <div className="sidebar-bottom"><div className="sidebar-note"><GitBranch /><strong>One master. Many paths.</strong><p>Keep a complete profile, then branch out for each opportunity.</p></div>
+        <button className="sidebar-item" onClick={() => setModal('backup')}><CloudDownload /> Backup and restore</button>
+      </div>
+    </aside>
+    <div className="library-main">
     <section className="dashboard-intro">
-      <div><h1>Your resumes</h1><p className="muted">Create a master resume and tailor copies for individual roles.</p></div>
+      <div><span className="eyebrow">THE RESUME STUDIO</span><h1>Your resumes</h1><p className="muted">A strong foundation for every next step.</p></div>
       <div className="flex wrap gap">
         <button onClick={() => setModal('import')}><Upload /> Import resume</button>
         <button className="primary" onClick={() => { setName(''); setTemplate('classic'); setModal('create'); }}><Plus /> New resume</button>
       </div>
     </section>
+    <div className="library-overview" aria-label="Library overview">
+      <div><span>Master profiles</span><strong>{resumes.filter(item => !item.masterId).length.toString().padStart(2, '0')}</strong><small>Your complete experience</small></div>
+      <div><span>Tailored branches</span><strong>{resumes.filter(item => item.masterId).length.toString().padStart(2, '0')}</strong><small>Built for each opportunity</small></div>
+      <div><span>Saved PDFs</span><strong>{files.length.toString().padStart(2, '0')}</strong><small>Ready when you are</small></div>
+    </div>
     <section aria-label="Resume library">
       <div className="library-toolbar">
         <div className="tabs filter-tabs">
@@ -166,6 +185,7 @@ export function Dashboard({ data }: { data: AppData }) {
       </div>}
       {error && !edit && <p className="notice error" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {busy && <LoadingState inline title="Updating your library…" />}
       {rows.length === 0 ? <section className="empty-library">
         <div className="empty-icon"><FileText /></div>
         <h2>{query ? 'No matching resumes' : archived ? 'No archived resumes' : 'Start your first resume'}</h2>
@@ -185,7 +205,8 @@ export function Dashboard({ data }: { data: AppData }) {
         })}
       </div>}
     </section>
-    <footer className="library-footer"><button className="quiet" onClick={() => setModal('backup')}><CloudDownload /> Backup and restore</button></footer>
+    <footer className="library-footer"><span className="muted">Your story. Thoughtfully organised.</span></footer>
+    </div>
   </main>
   {branch && <BranchDialog source={branch} parents={resumes} close={() => setBranch(undefined)} create={async details => {
     const created = await companyBranch(branch, branch.snapshot, details); await reload(); open(created);

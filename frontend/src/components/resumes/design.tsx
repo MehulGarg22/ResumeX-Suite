@@ -5,6 +5,7 @@ import { alignments, bulletStyles, dateFormats, datePositions, entryLayouts, fon
 import { palettes, spacingPresets, templateFor, templates } from './templates';
 import { SelectField, TextField, Toggle } from './ui';
 import { defaultDateFormat } from './fields';
+import { LoadingState } from './LoadingState';
 
 function Reset({ children, perform }: { children: ReactNode; perform: () => void }) {
   return <div className="reset-row">{children}<button className="icon" title="Reset to template default" aria-label="Reset preceding control to template default" onClick={perform}><RotateCcw /></button></div>;
@@ -62,6 +63,7 @@ function SectionDesign({ section, index, template, two, design, change }: { sect
   const set = (patch: Section['design']) => change({ ...section, design: { ...style, ...patch } });
   const heading = design.type.heading;
   return <details className="nested" data-form-tone={index % 6}><summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{section.title}</summary><div className="detail-body">
+    {section.kind === 'certifications' && <CertificationLayout section={section} design={design} change={change} />}
     <div className="field-grid">
       <SelectField label="Column" value={section.column} options={['main', 'sidebar']} disabled={!two} change={column => change({ ...section, column })} />
       <SelectField label="Heading alignment" value={style.align ?? heading.align} options={alignments} change={align => set({ align })} />
@@ -71,7 +73,7 @@ function SectionDesign({ section, index, template, two, design, change }: { sect
       <SelectField label="Bullet style" value={style.bullets ?? design.bullets} options={bulletStyles} change={bullets => set({ bullets })} />
       <SelectField label="Date and location position" value={style.datePosition ?? design.datePosition} options={datePositions} change={datePosition => set({ datePosition })} />
       <SelectField label="Section date format" value={style.dateFormat ?? ''} options={[{ value: '', label: 'Default (' + defaultDateFormat(section, design, template) + ')' }, ...dateFormats]} change={dateFormat => set({ dateFormat: dateFormat || undefined })} />
-      <SelectField label="Entry layout" value={style.entryLayout ?? design.entryLayout} options={entryLayouts} change={entryLayout => set({ entryLayout })} />
+      <SelectField label="Entry layout" value={style.entryLayout ?? design.entryLayout} options={entryLayouts} change={entryLayout => set({ entryLayout, ...(section.kind === 'certifications' ? { certLayout: entryLayout === 'inline' ? 'compact' : 'rows' } : {}) })} />
     </div>
     <div className="flex wrap gap">
       <Toggle name="Bold heading" checked={(style.weight ?? heading.weight) === 700} change={bold => set({ weight: bold ? 700 : 400 })} />
@@ -83,6 +85,31 @@ function SectionDesign({ section, index, template, two, design, change }: { sect
     <button className="quiet" onClick={() => change({ ...section, design: {}, breakBefore: false })}>Reset section formatting</button>
   </div></details>;
 }
+export function CertificationLayout({ section, design, change }: { section: Section; design?: Design; change: (section: Section) => void }) {
+  const rule = section.design;
+  const layout = rule.certLayout ?? ((rule.entryLayout ?? design?.entryLayout) === 'inline' ? 'compact' : 'rows');
+  const set = (patch: Section['design']) => change({ ...section, design: { ...rule, ...patch } });
+  const spacing = rule.entrySpacing ?? design?.spacing.entry ?? 8;
+  return <section className="cert-layout-panel" aria-label="Certification layout and spacing">
+    <div className="module-heading"><div><span className="eyebrow">PDF LAYOUT</span><h3>Make room for your credentials.</h3></div><span className="module-tag">Live preview</span></div>
+    <div className="cert-layout-choices" role="group" aria-label="Certification layout">
+      {(['grid', 'rows', 'compact', 'bubble'] as const).map(mode => <button key={mode} className="cert-layout-choice" aria-label={'Certification layout: ' + mode} aria-pressed={layout === mode}
+        onClick={() => set({ certLayout: mode, entryLayout: mode === 'compact' ? 'inline' : 'stacked' })}>
+        <span className={'layout-sample sample-' + mode} aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span>
+        {mode.slice(0, 1).toUpperCase() + mode.slice(1)}
+      </button>)}
+    </div>
+    <div className="field-grid">
+      <SelectField label="Certificates per row" value={String(rule.certColumns ?? 3)} disabled={layout !== 'grid'} options={['1', '2', '3', '4']} change={value => set({ certColumns: Number(value) })} />
+      <SelectField label="Certificate separator" value={rule.certSeparator ?? 'bullet'} disabled={layout !== 'compact'} options={[
+        { value: 'bullet', label: 'Bullet (uses Bullet style)' }, { value: 'pipe', label: 'Pipe |' }, { value: 'comma', label: 'Comma ,' }, { value: 'none', label: 'Space only' },
+      ]} change={certSeparator => set({ certSeparator })} />
+      <Numeric label="Horizontal space (pt)" value={rule.certColumnGap ?? spacing} bounds={[0, 48]} disabled={layout === 'rows'} change={certColumnGap => set({ certColumnGap })} />
+      <Numeric label="Vertical space (pt)" value={rule.certRowGap ?? spacing} bounds={[0, 32]} change={certRowGap => set({ certRowGap })} />
+    </div>
+    <p className="muted">Grid fixes the number of certificates per row. Compact and Bubble wrap to the available width. Spacing is measured in PDF points (72 pt = 1 inch).</p>
+  </section>;
+}
 export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: Snapshot; change: (snapshot: Snapshot) => void; resumes: Resume[]; notify?: (message: string) => void }) {
   const { design, content, template } = snapshot;
   const active = templateFor(template);
@@ -93,7 +120,8 @@ export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: 
   const [source, setSource] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { all<Preset>('/presets').then(setPresets).catch(error => setNotice(errorText(error))); }, []);
+  const [presetsLoading, setPresetsLoading] = useState(true);
+  useEffect(() => { all<Preset>('/presets').then(setPresets).catch(error => setNotice(errorText(error))).finally(() => setPresetsLoading(false)); }, []);
   const selectTemplate = (value: TemplateId) => {
     if (value !== template) change({ ...snapshot, template: value, design: structuredClone(templateFor(value).design) });
   };
@@ -186,6 +214,8 @@ export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: 
         change={next => change({ ...snapshot, content: { ...content, sections: content.sections.map(item => item.id === next.id ? next : item) } })} />)}
     </div></details>
     <details className="disclosure"><summary>Saved designs</summary><div className="detail-body">
+      {presetsLoading && <LoadingState inline title="Loading saved designs…" />}
+      {busy && <LoadingState inline title="Saving your design…" />}
       <div className="flex align-end gap"><TextField label="Preset name" value={name} change={setName} />
         <button disabled={busy || !name.trim()} onClick={async () => {
           setBusy(true);

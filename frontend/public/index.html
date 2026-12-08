@@ -3,11 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8faf9" />
+    <meta name="theme-color" content="#211b39" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>Dynamic Document Generation (DDG)</title>
+    <style>
+      body:has(#ddg-boot){margin:0}
+      #ddg-boot{box-sizing:border-box;min-height:100dvh;display:grid;place-content:center;gap:18px;padding:24px;background:#f6f5f9;color:#211d35;font:14px/1.6 system-ui,sans-serif;text-align:center}
+      #ddg-boot svg{width:44px;height:44px;margin:auto;color:#5941c9}
+      #ddg-boot strong{font-size:18px;font-weight:600;letter-spacing:-.03em}
+      #ddg-boot p{margin:0;color:#686378}
+      #ddg-boot .boot-dots{display:flex;justify-content:center;gap:5px}
+      #ddg-boot i{width:4px;height:4px;background:#5941c9;border-radius:50%;animation:boot-pulse 1.4s ease-in-out infinite}
+      #ddg-boot i:nth-child(2){animation-delay:.15s}#ddg-boot i:nth-child(3){animation-delay:.3s}
+      @keyframes boot-pulse{50%{opacity:.3}}
+      @media(prefers-color-scheme:dark){#ddg-boot{background:#14121d;color:#f2effa}#ddg-boot p{color:#b5afc5}#ddg-boot svg{color:#c4b3ff}#ddg-boot i{background:#c4b3ff}}
+      @media(prefers-reduced-motion:reduce){#ddg-boot i{animation:none}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="ddg-boot" role="status" aria-live="polite" aria-busy="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+      <strong>ResumeXSuite</strong><p>Preparing your workspace</p><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div></div>
+    <noscript><style>#ddg-boot{display:none}</style><p>JavaScript is required to open ResumeXSuite.</p></noscript>
   </body>
 </html>

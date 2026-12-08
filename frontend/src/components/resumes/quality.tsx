@@ -3,6 +3,7 @@ import { displayField, entryFields, hasEntry, hasSection, personalFields, revers
 import { useEffect, useState } from 'react';
 import { type Snapshot } from '../../models/resume';
 import { type Capture, parsePdf } from './preview';
+import { LoadingState } from './LoadingState';
 
 function luminance(hex: string) {
   const channels = (hex.slice(1).match(/.{2}/g) ?? []).map(pair => parseInt(pair, 16) / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
@@ -140,8 +141,8 @@ export function AtsReadiness({ snapshot, preview, renderError, pending }: { snap
       <summary>Preview ATS Extracted Text</summary><div className="detail-body">
         <p className="muted">Exact PDF.js text order from the generated PDF. This can differ from a particular employer’s parser.</p>
         {!current && <p className="notice">{blob ? 'Showing the last generated PDF; the current preview is pending.' : 'Waiting for a generated PDF.'}</p>}
-        {extracted?.blob === blob && extracted?.error ? <p className="notice error" role="alert">{extracted.error}</p> :
-          <pre className="ats-extracted" tabIndex={0} aria-label="Extracted PDF text">{extracted?.blob === blob && extracted?.text !== undefined ? extracted.text : 'Extracting PDF text…'}</pre>}
+        {extracted?.blob === blob && extracted?.error ? <p className="notice error" role="alert">{extracted.error}</p> : extracted?.blob === blob && extracted?.text !== undefined ?
+          <pre className="ats-extracted" tabIndex={0} aria-label="Extracted PDF text">{extracted.text}</pre> : <LoadingState inline title={blob ? 'Extracting PDF text…' : 'Waiting for the PDF preview…'} />}
       </div>
     </details>
   </div>;

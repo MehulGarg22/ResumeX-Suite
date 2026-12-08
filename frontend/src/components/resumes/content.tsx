@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Bold, Eye, EyeOff, Italic, Link as LinkIcon, Plus, Trash2, Underline, Upload } from 'lucide-react';
 import { createPhoto, errorText } from '../../services/api';
-import { type Content, type Entry, type Section, type SectionKind, type Span, id, kinds, newEntry, newParagraph, newSection, newSpan, safeUrl, sectionTitle } from '../../models/resume';
+import { type Content, type Design, type Entry, type Section, type SectionKind, type Span, id, kinds, newEntry, newParagraph, newSection, newSpan, safeUrl, sectionTitle } from '../../models/resume';
 import { entryFields, type Field, personalFields, reversedDates } from './fields';
 import { linkPlatform, platformPaths } from './linkPlatforms';
 import { Reorder, SelectField, TextField, Toggle } from './ui';
+import { CertificationLayout } from './design';
+import { LoadingMark } from './LoadingState';
 
 export function fieldProblem(value: string, type?: string) {
   if (!value.trim()) return;
@@ -136,11 +138,12 @@ function EntryEditor({ entry, kind, change }: { entry: Entry; kind: SectionKind;
     </details>}
   </>;
 }
-function SectionEditor({ section, index, change, remove }: { section: Section; index: number; change: (section: Section) => void; remove: () => void }) {
-  return <details className="disclosure" data-form-tone={index % 6}>
+function SectionEditor({ section, index, design, change, remove }: { section: Section; index: number; design?: Design; change: (section: Section) => void; remove: () => void }) {
+  return <details className="disclosure" id={'content-section-' + section.id} data-form-tone={index % 6}>
     <summary><span className="form-index" aria-hidden="true">#{index + 1}</span>{section.title || sectionTitle(section.kind)} <span className="muted">{section.hidden ? 'Hidden' : section.entries.length + ' entries'}</span></summary>
     <div className="detail-body">
       <TextField label="Section title" value={section.title} change={title => change({ ...section, title })} />
+      {section.kind === 'certifications' && <CertificationLayout section={section} design={design} change={change} />}
       <Toggle name="Hide section from PDF" checked={section.hidden} change={hidden => change({ ...section, hidden })} />
       {section.kind === 'skills' && <SelectField label="Skills display" value={section.mode} options={['inline', 'list', 'grouped']} change={mode => change({ ...section, mode })} />}
       <Reorder items={section.entries} label={(entry, index) => entry.fields.title || 'entry ' + (index + 1)} change={entries => change({ ...section, entries })} render={(entry, index) =>
@@ -160,15 +163,15 @@ function SectionEditor({ section, index, change, remove }: { section: Section; i
     </div>
   </details>;
 }
-export function ContentEditor({ content, change, changePhoto }: {
-  content: Content; change: (content: Content) => void; changePhoto: (photoId: string | null) => void;
+export function ContentEditor({ content, design, change, changePhoto }: {
+  content: Content; design?: Design; change: (content: Content) => void; changePhoto: (photoId: string | null) => void;
 }) {
   const [kind, setKind] = useState<SectionKind>('custom');
   const [photoState, setPhotoState] = useState('');
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   return <div className="panel-stack">
-    <details className="disclosure" open>
+    <details className="disclosure" id="content-personal" open>
       <summary>Personal information</summary>
       <div className="detail-body">
         <div className="field-grid">
@@ -208,12 +211,12 @@ export function ContentEditor({ content, change, changePhoto }: {
             <Toggle name="Hide photo" checked={content.hiddenFields.includes('photo')} change={() => change({ ...content, hiddenFields: visibility(content.hiddenFields, 'photo') })} />
             <button className="quiet" onClick={() => changePhoto(null)}>Remove from resume</button>
           </>}
-          {photoState && <small role={photoError ? 'alert' : 'status'}>{photoState}</small>}
+          {photoState && <small className="upload-status" role={photoError ? 'alert' : 'status'}>{uploading && <LoadingMark />}{photoState}</small>}
         </div>
       </div>
     </details>
     <Reorder items={content.sections} label={section => section.title} change={sections => change({ ...content, sections })}
-      render={(section, index) => <SectionEditor section={section} index={index} change={next => change({ ...content, sections: content.sections.map(item => item.id === next.id ? next : item) })}
+      render={(section, index) => <SectionEditor section={section} index={index} design={design} change={next => change({ ...content, sections: content.sections.map(item => item.id === next.id ? next : item) })}
         remove={() => change({ ...content, sections: content.sections.filter(item => item.id !== section.id) })} />} />
     <div className="add-section">
       <SelectField label="New section type" value={kind} options={kinds} change={setKind} />

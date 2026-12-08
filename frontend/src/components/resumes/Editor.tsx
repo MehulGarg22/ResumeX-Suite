@@ -12,7 +12,7 @@ import { ImportDialog } from './transfer';
 import { BranchDialog, SplitHandle, TextField, Toast } from './ui';
 import { useAuth } from '../loginAuth/authContext';
 import { useDraft } from './useDraft';
-import { Screen, Header, type AppData } from './WorkspaceLayout';
+import { Screen, Header, LoadingScreen, type AppData } from './WorkspaceLayout';
 import { companyBranch, editableCopy, familyPath } from './resumeActions';
 
 export function EditorRoute({ data }: { data: AppData }) {
@@ -26,7 +26,7 @@ export function EditorRoute({ data }: { data: AppData }) {
       .catch(error => { if (active) setState({ error: errorText(error) }); });
     return () => { active = false; };
   }, [resumeId]);
-  if (!state.resume) return <Screen title={state.error || 'Opening resume…'}><button onClick={() => navigate('/dashboard')}>Back to resumes</button></Screen>;
+  if (!state.resume) return state.error ? <Screen title={state.error}><button onClick={() => navigate('/dashboard')}>Back to resumes</button></Screen> : <LoadingScreen title="Opening resume…" editor />;
   return <Editor key={state.resume.id} initial={state.resume} data={data} />;
 }
 function Editor({ initial, data }: { initial: Resume; data: AppData }) {
@@ -131,10 +131,16 @@ function Editor({ initial, data }: { initial: Resume; data: AppData }) {
           </div>
           <div className="editor-scroll panel-stack">
             {tab === 'content' && <>
-              <div className="editor-panel-heading"><h1>Resume content</h1>
+              <div className="editor-panel-heading"><div><span className="eyebrow">YOUR STORY, SECTION BY SECTION</span><h1>Resume content</h1></div>
                 <button className="quiet" onClick={() => setModal('import')}><Upload /> Import</button>
               </div>
-              <ContentEditor content={snapshot.content} change={content => updateSnapshot({ ...snapshot, content })}
+              <nav className="section-index" aria-label="Jump to resume section">
+                {[{ id: 'personal', title: 'Personal information' }, ...snapshot.content.sections].map((section, index) => <button key={section.id} onClick={() => {
+                  const element = document.getElementById(section.id === 'personal' ? 'content-personal' : 'content-section-' + section.id);
+                  if (element instanceof HTMLDetailsElement) { element.open = true; element.querySelector('summary')?.focus({ preventScroll: true }); element.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+                }}><span>{String(index + 1).padStart(2, '0')}</span>{section.title}</button>)}
+              </nav>
+              <ContentEditor content={snapshot.content} design={snapshot.design} change={content => updateSnapshot({ ...snapshot, content })}
                 changePhoto={photoId => state.change(current => ({
                   ...current, snapshot: { ...current.snapshot, content: { ...current.snapshot.content, photoId } },
                 }))} />

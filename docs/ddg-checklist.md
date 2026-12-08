@@ -1,5 +1,26 @@
 # DDG implementation and verification
 
+## Studio and loading-state verification — 9 December 2026
+
+- Studio sign-in, library rail and editor section navigation visually inspected.
+- Certification Grid/Rows/Compact/Bubble controls are present in Content and Design.
+  Three/four-column PDF rendering and wrapping were checked using synthetic data;
+  focused tests cover exact widths, control callbacks, spacing bounds and schema.
+- Startup, resume, PDF, import, backup, history, designs and operation loaders share
+  accessible status text, theme-aware styling and reduced-motion behavior. The
+  pre-React boot state is also styled; slow-operation timers are tested/cleaned up.
+- 375px startup, library and editor checks showed no horizontal overflow.
+- Typecheck passed. Jest: 5 suites / 18 tests passed. Pytest: 46 passed, one existing
+  dependency warning. No production build or new frontend dependencies.
+- Existing backend layer updated through CloudFormation (UPDATE_COMPLETE); 40
+  route/JWT/CORS checks and nine Lambda probes passed. New schema fields were
+  accepted in cloud without mutating a record. Free plan remains ACTIVE, with
+  USD 199.730307 remaining and expiry on 28 February 2027. No new AWS services.
+- Local backend refreshed with exact resume/preset/settings preservation and four
+  HTTP 200 workspace endpoint checks. Temporary preview servers stopped. Source,
+  Lambda ZIPs, rollback layer and checksums remain independently available locally.
+- Owner still needs to push the frontend to GitHub for Netlify publication.
+
 ## Resume tree and master management — 9 December 2026
 
 Implemented a local Tree view, safe forest construction, ancestor-preserving

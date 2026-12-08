@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from '../../services/api';
 import { type Asset, type Backup, type Content, type Export, type Original, type SectionKind, type Settings, backupSchema, id, kinds, newEntry, newParagraph, newSection } from '../../models/resume';
 import { Dialog, SelectField, TextField, Toggle } from './ui';
+import { LoadingState } from './LoadingState';
 
 type Imported = { kind: SectionKind; title: string; lines: string[]; dates: string[] };
 type Review = { personal: Record<string, string>; sections: Imported[]; unclassified: string[]; warnings: string[] };
@@ -100,7 +101,7 @@ export function ImportDialog({ close, apply, existing }: {
     <div className="flex gap"><button disabled={busy} onClick={() => setReview(undefined)}>Start over</button>
         <button className="primary" disabled={busy} onClick={() => void accept()}>Apply selected content</button></div>
     </>}
-    {busy && <p role="status">Working…</p>}
+    {busy && <LoadingState inline title={review ? 'Applying selected content…' : 'Reviewing your document…'} />}
     {error && <p role="alert" className="notice error">{error}</p>}
   </Dialog>;
 }
@@ -212,7 +213,7 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
         setMessage(result.removed + ' abandoned uploads removed.');
       });
     }}>Clean up abandoned uploads</button>
-    {message && <p role="status">{message}</p>}
+    {busy ? <LoadingState inline title={message || 'Preparing backup or restore…'} /> : message && <p role="status">{message}</p>}
     {error && <p className="notice error" role="alert">{error}</p>}
   </Dialog>;
 }

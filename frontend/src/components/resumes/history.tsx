@@ -5,6 +5,7 @@ import { all, api, downloadBlob, errorText, fileDownload, pdfName, sha256, uploa
 import { id, type Export, type Original, type Resume, type Revision, type Snapshot } from '../../models/resume';
 import { PdfViewer, type Capture } from './preview';
 import { Dialog, TextField, Toggle } from './ui';
+import { LoadingState } from './LoadingState';
 
 const stamp = (date: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 export async function photoData(snapshot: Snapshot) {
@@ -77,7 +78,7 @@ export function ExportDialog({ initial, capture, save, resume, close }: {
       setBusy(true); setProblem('');
       try { await record(retry); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
     }}>Retry saving this same PDF</button>}
-    {status && <p role="status">{status}</p>}
+    {busy ? <LoadingState inline title={status || 'Preparing your PDF…'} /> : status && <p role="status">{status}</p>}
     {problem && <p className="notice error" role="alert">{problem}</p>}
   </Dialog>;
 }
@@ -106,16 +107,24 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
   const [compare, setCompare] = useState<Revision>();
   const [pdf, setPdf] = useState<Blob>();
   const [rename, setRename] = useState<{ id: string; text: string }>();
+  const [loading, setLoading] = useState(true);
+  const [loadingOriginals, setLoadingOriginals] = useState(initialTab === 'originals');
   const root = '/resumes/' + resume.id;
   const originalPath = root + '/originals';
   const loadOriginals = async () => {
-    const records = await all<Original>(originalPath);
-    setOriginals(records.filter(item => item.status === 'complete').sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    setLoadingOriginals(true);
+    try {
+      const records = await all<Original>(originalPath);
+      setOriginals(records.filter(item => item.status === 'complete').sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    } finally { setLoadingOriginals(false); }
   };
   const load = async () => {
-    const [revs, files] = await Promise.all([all<Revision>(root + '/revisions'), all<Export>(root + '/exports')]);
-    setRevisions(revs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-    setExports(files.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    setLoading(true);
+    try {
+      const [revs, files] = await Promise.all([all<Revision>(root + '/revisions'), all<Export>(root + '/exports')]);
+      setRevisions(revs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      setExports(files.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    } finally { setLoading(false); }
   };
   useEffect(() => { void load().catch(error => setError(errorText(error))); }, [resume.id]);
   useEffect(() => {
@@ -133,8 +142,10 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
       <button aria-pressed={tab === 'originals'} onClick={() => { setTab('originals'); setCompare(undefined); setPdf(undefined); setError(''); }}>Original files</button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
+    {(tab === 'originals' ? loadingOriginals : loading) && <LoadingState inline title={tab === 'originals' ? 'Loading original files…' : 'Loading saved history…'} />}
+    {busy && <LoadingState inline title="Updating resume history…" />}
     {tab === 'exports' && <div className="panel-stack">
-      {!exports.length && <p className="muted">This resume has no saved PDFs.</p>}
+      {!loading && !exports.length && <p className="muted">This resume has no saved PDFs.</p>}
       {exports.map(file => <article className="history-row" key={file.id}>
         <div><strong>{file.label || file.filename}</strong><small className="muted">{stamp(file.createdAt)} · {file.pageCount} pages · {Math.ceil(file.size / 1024)} KiB · {file.status}</small></div>
         {file.status === 'complete' && <div className="flex wrap gap">
@@ -160,7 +171,7 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
       </article>)}
     </div>}
     {tab === 'revisions' && <div className="panel-stack">
-      {!revisions.length && <p className="muted">No saved revisions yet. Use Save revision in the editor to name a snapshot.</p>}
+      {!loading && !revisions.length && <p className="muted">No saved revisions yet. Use Save revision in the editor to name a snapshot.</p>}
       {revisions.map(revision => <article className="history-row" key={revision.id}>
         <div><strong>{revision.name || 'Unnamed revision'}</strong><small className="muted">{stamp(revision.createdAt)}</small>{revision.notes && <p>{revision.notes}</p>}</div>
         <div className="flex wrap gap">
@@ -192,7 +203,7 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
         }} /></label>
         <button disabled={busy || !source}>Save original</button>
       </form>
-      {!originals.length && <p className="muted">This resume has no saved original files.</p>}
+      {!loadingOriginals && !originals.length && <p className="muted">This resume has no saved original files.</p>}
       {originals.map(file => <article className="history-row" key={file.id}>
         <div><strong>{file.filename}</strong><small className="muted">{stamp(file.createdAt)} · {Math.ceil(file.size / 1024)} KiB</small></div>
         <div className="flex wrap gap">
@@ -234,6 +245,7 @@ export function RevisionDialog({ close, save }: { close: () => void; save: (name
       setBusy(true); setError('');
       try { await save(name.trim(), notes); close(); } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
     }}><FileClock /> Save revision</button>
+    {busy && <LoadingState inline title="Saving your revision…" />}
     {error && <p className="notice error" role="alert">{error}</p>}
   </Dialog>;
 }
@@ -254,6 +266,7 @@ export function CopyDialog({ resumes, original, close, copy, initialSourceId }: 
     return () => { active = false; };
   }, [initialSourceId]);
   return <Dialog title="Review sections to copy" close={close} wide>
+    {busy && <LoadingState inline title="Preparing sections…" />}
     <label className="field">Source resume<select value={source?.id ?? ''} disabled={busy} onChange={event => {
       setSource(resumes.find(item => item.id === event.target.value)); setSelected([]);
     }}><option value="">Choose a source</option>{resumes.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>

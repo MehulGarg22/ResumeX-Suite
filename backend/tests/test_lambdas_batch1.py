@@ -15,7 +15,7 @@ def test_model_contract_matches_the_live_portal():
     for name, legacy in vars(legacy_models).items():
         if isinstance(legacy, type) and issubclass(legacy, legacy_models.Model):
             schema = getattr(models, name).model_json_schema()
-            # The sole intentional extension is optional section item spacing.
+            # Optional section spacing and certification layout extensions.
             # Every pre-existing field must still match the frozen portal schema.
             for definition in [schema, *schema.get("$defs", {}).values()]:
                 if definition.get("title") == "SectionDesign":
@@ -25,8 +25,24 @@ def test_model_contract_matches_the_live_portal():
                     ]
                     assert extension["default"] is None
                     assert "entrySpacing" not in definition.get("required", [])
+                    for field, expected in {
+                        "certLayout": {"enum": ["grid", "rows", "compact", "bubble"], "type": "string"},
+                        "certColumns": {"maximum": 4, "minimum": 1, "type": "integer"},
+                        "certColumnGap": {"maximum": 48, "minimum": 0, "type": "number"},
+                        "certRowGap": {"maximum": 32, "minimum": 0, "type": "number"},
+                        "certSeparator": {"enum": ["bullet", "pipe", "comma", "none"], "type": "string"},
+                    }.items():
+                        extension = definition["properties"].pop(field)
+                        assert extension["anyOf"] == [expected, {"type": "null"}]
+                        assert extension["default"] is None
+                        assert field not in definition.get("required", [])
             assert schema == legacy.model_json_schema()
     assert models.serialize(models.SectionDesign()) == {}
+    certification = {"certLayout": "grid", "certColumns": 4, "certColumnGap": 18, "certRowGap": 11, "certSeparator": "none"}
+    assert models.serialize(models.SectionDesign(**certification)) == certification
+    for invalid in ({"certColumns": 0}, {"certColumns": 5}, {"certColumns": 1.5}, {"certColumnGap": 49}, {"certRowGap": -1}, {"certLayout": "unknown"}):
+        with pytest.raises(ValidationError):
+            models.SectionDesign(**invalid)
     for value in (0, 12.5, 32):
         assert models.serialize(models.SectionDesign(entrySpacing=value)) == {"entrySpacing": value}
     for value in (-1, 32.1, float("nan")):

@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { order, type Resume } from '../../models/resume';
 import { familyPath, type BranchDetails } from './resumeActions';
+import { LoadingState } from './LoadingState';
 
 export function BranchDialog({ source, parents, close, create }: { source: Resume; parents: Resume[]; close: () => void; create: (details: BranchDetails) => Promise<void> }) {
   const masters = parents.filter(resume => resume.masterId === null);
@@ -36,6 +37,7 @@ export function BranchDialog({ source, parents, close, create }: { source: Resum
       catch (error) { setError(error instanceof Error ? error.message : 'Unable to create the branch.'); }
       finally { setBusy(false); }
     }}>Create variant</button>
+    {busy && <LoadingState inline title="Creating your company branch…" />}
     {error && <p className="notice error" role="alert">{error}</p>}
   </Dialog>;
 }

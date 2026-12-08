@@ -8,7 +8,7 @@ import LandingPage from '../landingpage';
 import Footer from '../footer/footer';
 import { Dashboard } from '../resumes/Dashboard';
 import { EditorRoute } from '../resumes/Editor';
-import { Screen, type AppData } from '../resumes/WorkspaceLayout';
+import { LoadingScreen, Screen, type AppData } from '../resumes/WorkspaceLayout';
 
 function Workspace() {
   const { owner } = useAuth();
@@ -22,9 +22,13 @@ function Workspace() {
     }).catch(e => { if (active) setError(errorText(e)); });
     return () => { active = false; };
   }, [owner]);
-  useEffect(() => { document.documentElement.dataset.theme = settings?.theme ?? 'system'; }, [settings]);
+  useEffect(() => {
+    if (!settings) return;
+    document.documentElement.dataset.theme = settings.theme;
+    try { localStorage.setItem('ddg:appearance', settings.theme); } catch { /* Storage can be unavailable in private browsing. */ }
+  }, [settings]);
   if (error) return <Unavailable message={error} />;
-  if (!settings || !owner) return <Screen title="Opening your workspace…" />;
+  if (!settings || !owner) return <LoadingScreen />;
   const data: AppData = {
     owner, resumes, settings, reload: async () => setResumes(await all<Resume>('/resumes')),
     updateSettings: async next => setSettings(await api<Settings>('/settings', 'PUT', next)),
@@ -42,7 +46,7 @@ function Unavailable({ message }: { message: string }) {
 
 function Layout() {
   const { isLoading, error } = useAuth();
-  return <>{isLoading ? <Screen title="Opening your workspace…" />
+  return <>{isLoading ? <LoadingScreen />
     : development && error ? <Unavailable message={error} /> : <Outlet />}<Footer /></>;
 }
 
