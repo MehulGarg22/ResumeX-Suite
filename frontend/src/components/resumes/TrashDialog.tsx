@@ -22,7 +22,7 @@ export function TrashDialog({ resume, branches, close, trash, permanent }: {
     try { await action(); close(); } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   };
-  return <Dialog role="alertdialog" title={final ? 'Delete permanently now?' : !resume.masterId ? 'Before you remove this master' : 'Move this resume to Trash?'} close={() => { if (!busy) close(); }}>
+  return <Dialog className="trash-confirmation" role="alertdialog" title={final ? 'Delete permanently now?' : !resume.masterId ? 'Before you remove this master' : 'Move this resume to Trash?'} close={() => { if (!busy) close(); }}>
     <div className="trash-caution"><AlertTriangle aria-hidden="true" /><p>{final ? 'This action cannot be undone.' : '20 days to recover. Your work stays intact.'}</p></div>
     <p className="trash-resume-name">{resume.name}</p>
     {branches.length > 0 && <div className="trash-branches"><strong>{branches.length} linked {branches.length === 1 ? 'branch' : 'branches'}</strong>
@@ -39,7 +39,7 @@ export function TrashDialog({ resume, branches, close, trash, permanent }: {
       <button disabled={busy} onClick={close}>Cancel</button>
       {!final && <button className="primary" disabled={busy} onClick={() => void perform(trash)}><Trash2 />Move to Trash (20-day recovery)</button>}
       {final ? <button className="danger-solid" disabled={busy || name !== resume.name || branches.length > 0 && !detach} onClick={() => void perform(permanent)}>Delete permanently now</button>
-        : <button className="quiet danger" disabled={busy} onClick={() => setFinal(true)}>Delete permanently now</button>}
+        : <button className="quiet danger trash-permanent-option" disabled={busy} onClick={() => setFinal(true)}>Delete permanently now</button>}
     </div>
   </Dialog>;
 }

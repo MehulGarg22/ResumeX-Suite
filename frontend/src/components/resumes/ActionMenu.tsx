@@ -11,7 +11,9 @@ export function ActionMenu({ title, anchor, close, children }: {
   const dismiss = useRef(close);
   dismiss.current = close;
   useLayoutEffect(() => {
-    const onResize = () => dismiss.current(false);
+    const width = window.innerWidth;
+    // Mobile browser bars and keyboards change height without changing the layout.
+    const onResize = () => { if (!mobile || window.innerWidth !== width) dismiss.current(false); };
     window.addEventListener('resize', onResize);
     if (mobile) return () => window.removeEventListener('resize', onResize);
     const element = popup.current;
@@ -19,8 +21,8 @@ export function ActionMenu({ title, anchor, close, children }: {
     const bounds = anchor.getBoundingClientRect();
     const menu = element.getBoundingClientRect();
     element.style.left = Math.max(8, Math.min(bounds.right - menu.width, window.innerWidth - menu.width - 8)) + 'px';
-    element.style.top = (window.innerHeight - bounds.bottom - 8 >= menu.height
-      ? bounds.bottom + 8 : Math.max(8, bounds.top - menu.height - 8)) + 'px';
+    element.style.top = Math.max(8, Math.min(window.innerHeight - menu.height - 8,
+      window.innerHeight - bounds.bottom - 8 >= menu.height ? bounds.bottom + 8 : bounds.top - menu.height - 8)) + 'px';
     element.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !element.contains(event.target) && !anchor.contains(event.target)) dismiss.current(false);
@@ -42,9 +44,9 @@ export function ActionMenu({ title, anchor, close, children }: {
     };
   }, [anchor, mobile]);
 
-  if (mobile) return <Dialog title={title} className="resume-options-sheet" closeOnBackdrop close={() => close()}>
+  if (mobile) return createPortal(<Dialog title={title} hideTitle className="resume-options-sheet" closeOnBackdrop close={() => close()}>
     <div className="resume-option-items">{children}</div>
-  </Dialog>;
+  </Dialog>, document.body);
   return createPortal(<div ref={popup} className="resume-options-popover" role="dialog" aria-label={title}
     onBlur={event => {
       if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !anchor.contains(event.relatedTarget)) close(false);
@@ -58,6 +60,6 @@ export function ActionMenu({ title, anchor, close, children }: {
         (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next].focus();
     }}>
-    <p className="resume-options-title">{title}</p><div className="resume-option-items">{children}</div>
+    <div className="resume-option-items">{children}</div>
   </div>, document.body);
 }

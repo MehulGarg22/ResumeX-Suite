@@ -96,7 +96,7 @@ export function Dashboard({ data }: { data: AppData }) {
   const actions = (resume: Resume, inTree = false) => {
     const latest = files.find(file => file.resumeId === resume.id);
     return <div className={inTree ? 'tree-actions' : 'card-actions'}>
-      {inTree && <button onClick={() => open(resume)} aria-label={'Open ' + resume.name}>Open</button>}
+      <button className={inTree ? undefined : 'card-open'} onClick={() => open(resume)} aria-label={'Open ' + resume.name}>Open</button>
       <button className="icon" aria-label={'View history for ' + resume.name} title="History" onClick={() => setHistory(resume)}><FileClock /></button>
       <button className="icon" aria-label={'Download latest PDF for ' + resume.name} title="Download latest PDF" disabled={busy || !latest} onClick={() => void work(async () => {
         if (latest) downloadBlob(await fileDownload('/resumes/' + resume.id + '/exports/' + latest.id + '/download'), latest.filename);
@@ -137,7 +137,7 @@ export function Dashboard({ data }: { data: AppData }) {
     </li>;
   };
   return <><Header data={data} openBackup={() => setModal('backup')} />
-    {actionMenu && <ActionMenu key={actionMenu.resume.id} title={actionMenu.resume.name + ' options'} anchor={actionMenu.anchor} close={closeActions}>
+    {actionMenu && <ActionMenu key={actionMenu.resume.id} title="Resume actions" anchor={actionMenu.anchor} close={closeActions}>
       <button onClick={() => chooseAction(() => setEdit({ kind: 'rename', resume: actionMenu.resume, name: actionMenu.resume.name }))}><Pencil /> Rename</button>
       <button onClick={() => chooseAction(() => setEdit({ kind: 'duplicate', resume: actionMenu.resume, name: actionMenu.resume.name + ' copy' }))}><Copy /> Duplicate</button>
       {!actionMenu.resume.masterId && !actionMenu.inTree && <button onClick={() => chooseAction(() => setBranch(actionMenu.resume))}><GitBranch /> Branch for company</button>}

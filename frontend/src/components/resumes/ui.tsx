@@ -77,7 +77,7 @@ export function SplitHandle({ value, change }: { value: number; change: (value: 
     }}><span aria-hidden="true" /></div>;
 }
 
-export function Dialog({ title, children, close, wide = false, className = '', closeOnBackdrop = false, role = 'dialog' }: { title: string; children: ReactNode; close: () => void; wide?: boolean; className?: string; closeOnBackdrop?: boolean; role?: 'dialog' | 'alertdialog' }) {
+export function Dialog({ title, children, close, wide = false, className = '', closeOnBackdrop = false, hideTitle = false, role = 'dialog' }: { title: string; children: ReactNode; close: () => void; wide?: boolean; className?: string; closeOnBackdrop?: boolean; hideTitle?: boolean; role?: 'dialog' | 'alertdialog' }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const label = useRef(close);
@@ -100,7 +100,7 @@ export function Dialog({ title, children, close, wide = false, className = '', c
     const box = event.currentTarget.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
   }}>
-    <header><h2 id={titleId}>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X /></button></header>
+    <header><h2 id={titleId} className={hideTitle ? 'sr-only' : undefined}>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X /></button></header>
     <div className="dialog-body">{children}</div>
   </dialog>;
 }

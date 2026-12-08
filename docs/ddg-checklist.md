@@ -1,5 +1,18 @@
 # DDG implementation and verification
 
+## 20-day Trash and responsive action follow-up — 9 December 2026
+
+- Implemented and deployed recoverable Trash, master caution, typed permanent
+  confirmation, safe branch detachment, Empty Trash and scheduled full-cascade purge.
+- Updated responsive list alignment, action placement, phone sheet reliability and
+  removed visible resume-name option headings. Local state preserved.
+- Typecheck, 55 backend tests, six focused frontend tests, SAM lint and ten Linux
+  artifacts verified; live lifecycle acceptance and final 44-route/nine-Lambda
+  smoke passed. Account remains ACTIVE FREE with remaining credits.
+- See [release report](ddg-trash-release.md) for exact commands, compatibility,
+  deployment details, verification limits and private artifact locations.
+- No frontend production build or public frontend deployment was run.
+
 ## Resume action menu overlap fix — 9 December 2026
 
 - Replaced independent row details/dropdowns with one selected action surface in

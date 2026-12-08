@@ -1,5 +1,23 @@
 # DDG Phase 2 handoff
 
+## Trash release and responsive actions — 9 December 2026
+
+The current release supersedes the earlier parent-deletion restriction below:
+masters can enter recoverable Trash while branches retain links, and permanent
+purge detaches surviving branches safely after the UI's extra acknowledgment.
+Daily cleanup uses the existing maintenance Lambda and existing table tenant
+registry; no TTL-only deletion or new database. Backend AWS UPDATE_COMPLETE.
+
+Menus no longer display “<resume> options”; phone sheets are portalled, survive
+height-only browser viewport changes and open their action dialogs correctly.
+List content aligns left, actions remain consistent, and deletion controls fit
+narrow screens. Sampled 320/375/768/1440 checks passed. The local backend was
+refreshed from a verified private checkpoint; original resume version 333 retained.
+
+See [release report](ddg-trash-release.md) for actual checks, AWS receipts, rollback
+artifacts, API compatibility and the required owner GitHub/Netlify frontend release.
+No npm production build was run.
+
 ## Single responsive resume-action surface — 9 December 2026
 
 Dashboard now stores one selected resume/trigger for contextual actions, replacing

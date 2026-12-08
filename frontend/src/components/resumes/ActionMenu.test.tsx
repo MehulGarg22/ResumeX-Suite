@@ -24,6 +24,7 @@ it('shows only the selected resume options and closes after choosing an action',
   render(<Example />);
   fireEvent.click(screen.getByRole('button', { name: 'More First' }));
   expect(screen.getByRole('dialog', { name: 'First options' })).toBeTruthy();
+  expect(screen.queryByText('First options')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'More Second' }));
   expect(screen.queryByRole('dialog', { name: 'First options' })).toBeNull();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -51,6 +52,12 @@ it('uses a closable sheet on phones instead of an anchored row dropdown', () => 
   render(<Example />);
   fireEvent.click(screen.getByRole('button', { name: 'More First' }));
   expect(screen.getByRole('dialog').classList.contains('resume-options-sheet')).toBe(true);
+  expect(screen.getByRole('heading', { name: 'First options' }).classList.contains('sr-only')).toBe(true);
+  fireEvent(window, new Event('resize'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });

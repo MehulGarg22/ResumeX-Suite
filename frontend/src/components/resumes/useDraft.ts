@@ -122,7 +122,7 @@ export function useDraft(initial: Resume, owner: string) {
     if (!keep) { replace(latest); return; }
     saved.current = latest;
     conflict.current = false;
-    changeState(current.current);
+    changeState({ ...current.current, masterId: latest.masterId });
     await save();
   };
   return { draft, change, status, message, save, resolve, replace, undo, redo, past: past.length, future: future.length,

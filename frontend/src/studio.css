@@ -434,7 +434,6 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
 .resume-options-trigger > svg { width: 1.1rem; height: 1.1rem; }
 .resume-options-trigger[aria-expanded="true"] { background: var(--subtle); color: var(--accent); }
 .resume-options-popover { position: fixed; z-index: 1000; width: min(17rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .5rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--surface-elevated); color: var(--text); box-shadow: var(--shadow-dialog); }
-.resume-options-title { margin: 0; padding: .45rem .6rem .65rem; font-size: .75rem; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; max-height: 4rem; overflow: auto; }
 .resume-option-items { display: grid; gap: .2rem; min-width: 0; }
 .resume-option-items > button { justify-content: flex-start; min-height: 44px; width: 100%; padding: .65rem .7rem; border: 0; background: transparent; text-align: left; font-size: .85rem; white-space: normal; border-radius: .55rem; }
 .resume-option-items > button:hover:not(:disabled), .resume-option-items > button:focus-visible { background: var(--subtle); }
@@ -465,11 +464,50 @@ details.nested[data-form-tone] { border-left: 3px solid var(--form-accent); }
 .trash-resume-name { font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; margin: 0; }
 .trash-branches { border: 1px solid var(--line); border-radius: .75rem; padding: .85rem; font-size: .85rem; }
 .trash-branches ul { max-height: 8rem; overflow: auto; padding-left: 1.2rem; }
-.trash-dialog-actions .primary { flex: 1 1 100%; }
+.trash-dialog-actions .primary { flex: 1 1 auto; justify-content: center; }
 .trash-dialog-actions .danger-solid { background: #a12b43; color: #fff; border-color: #a12b43; }
 .filter-tabs { flex-wrap: wrap; max-width: 100%; }
 @media (max-width: 490px) {
   .filter-tabs > button { font-size: .75rem; padding-inline: .6rem; }
   .trash-card-actions { width: 100%; }
   .trash-card-actions > button { flex: 1 1 auto; }
+}
+
+/* Keep resume content anchored left and actions predictable at every width. */
+.resume-card .card-link { min-width: 0; justify-content: flex-start; background: transparent; color: var(--text); }
+.resume-list .card-link { flex: 1 1 0; width: auto; border-radius: .9rem 0 0 .9rem; }
+.resume-list .resume-card { border-radius: .8rem; box-shadow: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.resume-list .resume-card:hover, .resume-list .resume-card:focus-within { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: 0 3px 12px #211a4108; }
+.resume-list .card-link { padding: .85rem 1rem; gap: 1rem; }
+.resume-list .card-link:hover:not(:disabled) { background: transparent; }
+.resume-list .template-thumb { position: relative; flex: 0 0 3rem; width: 3rem; height: 3.75rem; margin: 0; border-radius: .4rem; border: 1px solid var(--line); }
+.resume-list .mini-sheet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.42); }
+.resume-list .card-text { min-width: 0; gap: .2rem; padding: 0; }
+.resume-list .card-text strong { font-size: .95rem; font-weight: 600; line-height: 1.4; }
+.resume-list .card-text small { font-size: .78rem; line-height: 1.45; }
+.resume-list .card-text small:last-child { font-size: .72rem; }
+.resume-list .card-actions { flex: 0 0 auto; align-self: center; border-radius: .6rem; padding: .4rem .85rem; gap: .25rem; background: transparent; }
+.card-actions .card-open { min-height: 36px; padding: .4rem .8rem; font-size: .8rem; border-color: var(--line); }
+.card-actions > .icon { color: var(--muted); }
+.card-actions > .icon:disabled { opacity: .4; }
+.card-actions .resume-options-trigger { font-size: .8rem; }
+.resume-grid .card-actions { border-radius: 0 0 .9rem .9rem; }
+.resume-options-popover { padding: .35rem; width: min(15rem, calc(100vw - 1rem)); box-shadow: 0 12px 36px #211a4126; }
+.resume-options-sheet > header { justify-content: flex-end; border-bottom: 0; padding: .35rem .5rem 0; }
+.resume-options-sheet > header > .icon { margin-left: auto; }
+.trash-confirmation .dialog-body > p { margin-block: 0; line-height: 1.6; }
+.trash-dialog-actions { align-items: center; }
+.trash-permanent-option { flex: 1 1 100%; justify-content: center; border-top: 1px solid var(--line) !important; border-radius: 0; margin-top: .25rem; padding-top: .8rem; }
+@media (max-width: 760px) {
+  .resume-list .resume-card { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .resume-list .card-link { width: 100%; border-radius: .9rem .9rem 0 0; }
+  .resume-list .card-link { padding: .85rem; gap: .85rem; }
+  .resume-list .card-actions { width: 100%; border-top: 1px solid var(--line); border-radius: 0 0 .8rem .8rem; justify-content: flex-end; padding: .35rem .6rem; }
+  .card-actions .card-open { min-height: 44px; margin-right: auto; }
+  .card-actions > .icon, .tree-actions > .icon { flex: 0 0 44px; }
+  .card-actions .resume-options-trigger { margin-left: .25rem; }
+  .trash-dialog-actions > button:not(.trash-permanent-option) { flex: 1 1 auto; }
+}
+@media (max-width: 380px) {
+  .trash-dialog-actions > .primary { flex-basis: 100%; order: -1; }
 }
