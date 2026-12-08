@@ -1,4 +1,4 @@
-import { confirmAction } from './Notifications';
+import { confirmAction, confirmDeletion } from './Notifications';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { useState } from 'react';
 import { all, api, downloadBlob, errorText, fileDownload, sendFile, sha256, type Upload } from '../../services/api';
@@ -209,7 +209,7 @@ export function BackupDialog({ close, restored }: { close: () => void; restored:
       }}>Restore backup</button>
     </>}
     <button className="quiet" disabled={busy} onClick={async () => {
-      if (await confirmAction('Remove abandoned uploads older than 24 hours?')) void work(async () => {
+      if (await confirmDeletion('Remove abandoned uploads older than 24 hours?')) void work(async () => {
         const result = await api<{ removed: number }>('/maintenance/abandoned-uploads', 'POST');
         setMessage(result.removed + ' abandoned uploads removed.');
       });

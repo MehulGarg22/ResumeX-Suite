@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Toast } from './ui';
-import { Notifications, notify, confirmAction } from './Notifications';
+import { Notifications, notify, confirmAction, confirmDeletion } from './Notifications';
 
 beforeEach(() => { jest.useFakeTimers(); });
 afterEach(() => { jest.useRealTimers(); });
@@ -38,4 +38,24 @@ it('requires an explicit choice before destructive actions and cancels on close'
   act(() => { answer = confirmAction('Delete a file?'); });
   view.unmount();
   await expect(answer!).resolves.toBe(false);
+});
+
+it('warns that deletion is irreversible and deletes only after explicit confirmation', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  render(<Notifications />);
+  const remove = jest.fn();
+  let answer: Promise<void>;
+  const request = () => confirmDeletion('Delete this saved PDF?').then(accepted => { if (accepted) remove(); });
+  act(() => { answer = request(); });
+  expect(screen.getByRole('dialog', { name: 'Delete permanently?' })).toBeTruthy();
+  expect(screen.getByText('This action cannot be undone.')).toBeTruthy();
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await answer!;
+  expect(remove).not.toHaveBeenCalled();
+  act(() => { answer = request(); });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+  await answer!;
+  expect(remove).toHaveBeenCalledTimes(1);
 });

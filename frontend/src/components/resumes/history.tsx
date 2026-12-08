@@ -1,4 +1,4 @@
-import { confirmAction } from './Notifications';
+import { confirmAction, confirmDeletion } from './Notifications';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Download, FileClock } from 'lucide-react';
@@ -167,7 +167,7 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
           })}>Save label</button>
         </div>}
         <button className="quiet danger" disabled={busy} onClick={async () => {
-          if (await confirmAction('Permanently delete this saved PDF?')) void work(async () => { await api(root + '/exports/' + file.id, 'DELETE'); setPdf(undefined); await load(); });
+          if (await confirmDeletion('Permanently delete this saved PDF?')) void work(async () => { await api(root + '/exports/' + file.id, 'DELETE'); setPdf(undefined); await load(); });
         }}>Delete saved PDF</button>
       </article>)}
     </div>}
@@ -214,7 +214,7 @@ export function HistoryDialog({ resume, current, close, restore, branch, initial
             downloadBlob(blob, file.filename);
           })}>Download original</button>
           <button className="quiet danger" disabled={busy} onClick={async () => {
-            if (await confirmAction('Permanently delete this original file?')) void work(async () => {
+            if (await confirmDeletion('Permanently delete this original file?')) void work(async () => {
               await api(originalPath + '/' + file.id, 'DELETE'); await loadOriginals();
             });
           }}>Delete original</button>

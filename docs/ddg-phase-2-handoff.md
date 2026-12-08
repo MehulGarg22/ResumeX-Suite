@@ -1,5 +1,21 @@
 # DDG Phase 2 handoff
 
+## Compact landing page and deletion safeguards — 9 December 2026
+
+`confirmDeletion()` now marks permanent deletions explicitly. Resume deletion
+names the resume and affected attachments/revisions. Saved PDF, original file,
+design and abandoned-upload deletion use the same popup: irreversible warning,
+Cancel, red Delete permanently and close/Escape cancellation. Ordinary restore
+and reversible content-edit confirmations retain their separate neutral wording.
+
+Tightened account-page card/form/tab spacing, capped the story column width and
+removed its fixed minimum height. Artwork scales down on shorter windows rather
+than forcing the page to scroll. Browser inspection of local sign-in at 1280x720
+confirmed document dimensions 1280x720 with all controls and footer visible.
+Actual deletion popup was opened and cancelled; the existing resume was preserved.
+Typecheck and the four focused notification tests passed. No production build,
+broad test suites, AWS mutation or new dependencies in this follow-up.
+
 ## Private account workspaces and notification update — 9 December 2026
 
 The existing external Cognito pool `us-east-1_tmVDfmzbw` and public client are

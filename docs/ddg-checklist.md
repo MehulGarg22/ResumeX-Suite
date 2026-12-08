@@ -1,5 +1,19 @@
 # DDG implementation and verification
 
+## Compact account page and explicit deletion confirmation — 9 December 2026
+
+- Permanent deletion of resumes, saved PDFs, originals, saved designs and
+  abandoned uploads requires an explicit in-app confirmation. The popup includes
+  an irreversible-action warning, Cancel and a red Delete permanently button.
+  Cancel, close and Escape preserve the item; notifications never authorize deletion.
+- Removed the 42rem story minimum and excessive account-form/illustration margins.
+  Short windows use smaller artwork; forms retain natural scrolling when needed.
+- Local sign-in page visually checked at 1280x720: document 1280x720, no vertical
+  or horizontal overflow. Opened and cancelled the actual resume deletion popup;
+  existing resume remained present. No data was deleted for this visual check.
+- Typecheck and only the four notification/confirmation tests passed. No broad
+  suites, production build, AWS changes or dependency installation performed.
+
 ## Accounts, startup and notifications — 9 December 2026
 
 - One initial HTML loading surface remains mounted through session restoration

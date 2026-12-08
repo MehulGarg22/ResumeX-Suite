@@ -1,4 +1,4 @@
-import { confirmAction } from './Notifications';
+import { confirmAction, confirmDeletion } from './Notifications';
 import { type ReactNode, useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { all, api, errorText } from '../../services/api';
@@ -227,7 +227,7 @@ export function DesignEditor({ snapshot, change, resumes, notify }: { snapshot: 
         <span>{preset.name}</span>
         <button onClick={() => copyDesign(preset.template, preset.design, preset.sectionRules)}>Apply</button>
         <button className="quiet danger" onClick={async () => {
-          if (!await confirmAction('Delete this saved design?')) return;
+          if (!await confirmDeletion('Delete this saved design?')) return;
           try { await api('/presets/' + preset.id, 'DELETE'); setPresets(presets.filter(item => item.id !== preset.id)); }
           catch (error) { setNotice(errorText(error)); }
         }}>Delete</button>
