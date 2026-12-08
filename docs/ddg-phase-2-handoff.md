@@ -1,5 +1,22 @@
 # DDG Phase 2 handoff
 
+## Single responsive resume-action surface — 9 December 2026
+
+Dashboard now stores one selected resume/trigger for contextual actions, replacing
+per-row independently open details elements. `ActionMenu.tsx` portals desktop
+options into document.body, measures placement and flips/clamps to the viewport.
+Pointer outside, Escape, filter/data change, resize and desktop page scroll dismiss
+it; selection closes before opening a rename/duplicate/branch/delete dialog.
+Arrow/Home/End navigation skips disabled buttons and Escape restores trigger focus.
+At <=640px it uses the native-dialog bottom sheet with 48px actions, backdrop
+dismissal, Escape, focus containment and a close button. No native browser alerts.
+
+Retained irreversible-deletion confirmation and blocking parent deletion while
+branches remain, with a visible explanation. Removed duplicate tree action links
+and unused dropdown styles. Typecheck and three focused action-menu tests passed;
+desktop and 390px phone inspection verified behavior and cancellation without
+deleting a resume. No npm production build, cloud mutation or broad test suites.
+
 ## Responsive navigation and editor review — 9 December 2026
 
 Header now offers hamburger navigation at <=950px. It reuses the accessible

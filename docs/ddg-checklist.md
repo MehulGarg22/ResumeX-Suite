@@ -1,5 +1,20 @@
 # DDG implementation and verification
 
+## Resume action menu overlap fix — 9 December 2026
+
+- Replaced independent row details/dropdowns with one selected action surface in
+  the dashboard. Desktop popup renders outside row stacking contexts, stays within
+  viewport edges and flips above the trigger when needed; phone uses a bottom sheet.
+- Menus close after selection, on outside pointer/Escape, desktop scroll, resize
+  and library filter/data changes. Keyboard arrow/Home/End navigation skips disabled
+  actions; Escape restores trigger focus. Phone sheet supports backdrop/close/Escape.
+- Consistent action icons, separated destructive action and explicit explanation
+  when a master cannot be deleted while associated branches remain. Removed
+  duplicate branch/duplicate shortcuts within tree actions and retired dropdown CSS.
+- Typecheck and three focused action-menu tests passed. Browser verified desktop
+  popup, Escape/toggle dismissal, 390px phone sheet and separate deletion confirmation.
+  Cancel preserved the existing resume. No production build, AWS changes or broad tests.
+
 ## Responsive workspace review — 9 December 2026
 
 - Added phone/tablet hamburger navigation with library, appearance, sign-out and

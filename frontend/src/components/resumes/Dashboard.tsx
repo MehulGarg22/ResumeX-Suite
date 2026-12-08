@@ -1,7 +1,7 @@
 import { confirmDeletion } from './Notifications';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronDown, ChevronRight, CloudDownload, Download, FileClock, FileText, GitBranch, LayoutGrid, List, Plus, Search, Upload, Pencil, Copy, Trash2, Ellipsis } from 'lucide-react';
 import { all, api, ApiError, downloadBlob, errorText, fileDownload, uploadOriginal } from '../../services/api';
 import { TemplateThumbnail } from './design';
 import { HistoryDialog } from './history';
@@ -12,6 +12,7 @@ import { BranchDialog, Dialog, SelectField, TextField, Toast } from './ui';
 import { Header, type AppData } from './WorkspaceLayout';
 import { LoadingState } from './LoadingState';
 import { companyBranch, createResume, editableCopy, familyPath, resumeForest, type ResumeNode } from './resumeActions';
+import { ActionMenu } from './ActionMenu';
 
 const formatDate = (time: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(time));
 export function Dashboard({ data }: { data: AppData }) {
@@ -33,6 +34,13 @@ export function Dashboard({ data }: { data: AppData }) {
   const [track, setTrack] = useState('all');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [branch, setBranch] = useState<Resume>();
+  const [actionMenu, setActionMenu] = useState<{ resume: Resume; anchor: HTMLButtonElement; inTree: boolean }>();
+  const closeActions = (restoreFocus = true) => {
+    setActionMenu(undefined);
+    if (restoreFocus && actionMenu?.anchor.isConnected) actionMenu.anchor.focus();
+  };
+  const chooseAction = (action: () => void) => { closeActions(); action(); };
+  useEffect(() => { setActionMenu(undefined); }, [resumes, tree, query, archived, sort, track]);
   const changeView = (value: 'tree' | 'grid' | 'list') => {
     const isTree = value === 'tree';
     setTree(isTree);
@@ -91,16 +99,8 @@ export function Dashboard({ data }: { data: AppData }) {
       <button className="icon" aria-label={'Download latest PDF for ' + resume.name} title="Download latest PDF" disabled={busy || !latest} onClick={() => void work(async () => {
         if (latest) downloadBlob(await fileDownload('/resumes/' + resume.id + '/exports/' + latest.id + '/download'), latest.filename);
       })}><Download /></button>
-      {inTree && resume.masterId && <button className="quiet" onClick={() => setEdit({ kind: 'duplicate', resume, name: resume.name + ' copy' })}>Duplicate</button>}
-      <details className="card-menu"><summary aria-label={'More actions for ' + resume.name}>More</summary>
-        <div className="menu-popup">
-          <button onClick={() => setEdit({ kind: 'rename', resume, name: resume.name })}>Rename</button>
-          <button onClick={() => setEdit({ kind: 'duplicate', resume, name: resume.name + ' copy' })}>Duplicate</button>
-          {!resume.masterId && <button onClick={() => setBranch(resume)}><GitBranch /> Branch for company</button>}
-          <button disabled={busy} onClick={() => archiveResume(resume)}><Archive />{resume.archived ? 'Restore' : 'Archive'}</button>
-          <button className="danger" disabled={busy || resumes.some(item => item.masterId === resume.id)} title={resumes.some(item => item.masterId === resume.id) ? 'Delete associated branches first.' : undefined} onClick={() => removeResume(resume)}>Delete</button>
-        </div>
-      </details>
+      <button className="quiet resume-options-trigger" aria-label={'More actions for ' + resume.name} aria-haspopup="dialog" aria-expanded={actionMenu?.resume.id === resume.id}
+        onClick={event => setActionMenu(actionMenu?.resume.id === resume.id ? undefined : { resume, anchor: event.currentTarget, inTree })}>More <Ellipsis aria-hidden="true" /></button>
     </div>;
   };
   const treeNode = (node: ResumeNode, depth: number, root: Resume): ReactNode => {
@@ -134,7 +134,17 @@ export function Dashboard({ data }: { data: AppData }) {
       {node.children.length > 0 && <ul id={'tree-children-' + resume.id} className="tree-children" hidden={!expanded}>{node.children.map(child => treeNode(child, depth + 1, root))}</ul>}
     </li>;
   };
-  return <><Header data={data} openBackup={() => setModal('backup')} /><main className="dashboard library-shell">
+  return <><Header data={data} openBackup={() => setModal('backup')} />
+    {actionMenu && <ActionMenu key={actionMenu.resume.id} title={actionMenu.resume.name + ' options'} anchor={actionMenu.anchor} close={closeActions}>
+      <button onClick={() => chooseAction(() => setEdit({ kind: 'rename', resume: actionMenu.resume, name: actionMenu.resume.name }))}><Pencil /> Rename</button>
+      <button onClick={() => chooseAction(() => setEdit({ kind: 'duplicate', resume: actionMenu.resume, name: actionMenu.resume.name + ' copy' }))}><Copy /> Duplicate</button>
+      {!actionMenu.resume.masterId && !actionMenu.inTree && <button onClick={() => chooseAction(() => setBranch(actionMenu.resume))}><GitBranch /> Branch for company</button>}
+      <button disabled={busy} onClick={() => chooseAction(() => archiveResume(actionMenu.resume))}>{actionMenu.resume.archived ? <ArchiveRestore /> : <Archive />}{actionMenu.resume.archived ? 'Restore to active' : 'Archive'}</button>
+      <div className="resume-option-divider" />
+      <button className="danger" disabled={busy || resumes.some(item => item.masterId === actionMenu.resume.id)} onClick={() => chooseAction(() => { void removeResume(actionMenu.resume); })}><Trash2 /> Delete permanently</button>
+      {resumes.some(item => item.masterId === actionMenu.resume.id) && <p className="resume-option-hint">Delete associated branches before deleting this master.</p>}
+    </ActionMenu>}
+    <main className="dashboard library-shell">
     <aside className="library-sidebar" aria-label="Workspace navigation">
       <span className="eyebrow">YOUR WORKSPACE</span>
       <button className="sidebar-item selected" onClick={() => { setQuery(''); setArchived(false); setTrack('all'); }}><LayoutGrid /> Resume library <span>{resumes.length}</span></button>

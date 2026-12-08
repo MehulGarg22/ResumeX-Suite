@@ -77,7 +77,7 @@ export function SplitHandle({ value, change }: { value: number; change: (value: 
     }}><span aria-hidden="true" /></div>;
 }
 
-export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
+export function Dialog({ title, children, close, wide = false, className = '', closeOnBackdrop = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean; className?: string; closeOnBackdrop?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const label = useRef(close);
@@ -95,7 +95,11 @@ export function Dialog({ title, children, close, wide = false }: { title: string
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, []);
-  return <dialog ref={ref} className={wide ? 'dialog wide' : 'dialog'} aria-labelledby={titleId}>
+  return <dialog ref={ref} className={['dialog', wide ? 'wide' : '', className].filter(Boolean).join(' ')} aria-labelledby={titleId} onClick={event => {
+    if (!closeOnBackdrop || event.target !== event.currentTarget) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
+  }}>
     <header><h2 id={titleId}>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X /></button></header>
     <div className="dialog-body">{children}</div>
   </dialog>;
